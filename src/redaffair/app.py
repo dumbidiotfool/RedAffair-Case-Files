@@ -401,6 +401,7 @@ class SplashScreen(Screen):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.layout = FloatLayout()
+        self.layout.opacity = 0
         with self.layout.canvas.before:
             Color(0, 0, 0, 1)
             self.bg_rect = Rectangle(size=self.size, pos=self.pos)

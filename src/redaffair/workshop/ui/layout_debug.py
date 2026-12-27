@@ -15,12 +15,13 @@ import time
 
 from kivy.app import App
 from kivy.clock import Clock
+from kivy.core.text import Label as CoreLabel
 from kivy.core.window import Window
 from kivy.graphics import Color, InstructionGroup, Line, Rectangle
+from kivy.metrics import sp
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
 from kivy.uix.floatlayout import FloatLayout
-from kivy.uix.label import Label
 from kivy.uix.popup import Popup
 from kivy.uix.textinput import TextInput
 
@@ -66,15 +67,7 @@ class LayoutEditorOverlay(FloatLayout):
 
         self._draw_group = InstructionGroup()
         self.canvas.add(self._draw_group)
-
-        self._labels = {}
-        for key in ('menu_toggle', 'page', 'prev', 'next', 'copy', 'view',
-                    'reset', 'close', 'hint', 'toast'):
-            lbl = Label(text='', halign='center', valign='middle',
-                        color=(1, 1, 1, 1), font_size='16sp',
-                        size_hint=(None, None), pos_hint={})
-            self.add_widget(lbl)
-            self._labels[key] = lbl
+        self._tex_cache = {}
 
     # -- geometry ----------------------------------------------------------
     def on_parent(self, instance, parent):
@@ -262,6 +255,29 @@ class LayoutEditorOverlay(FloatLayout):
             self.close()
 
     # -- drawing -----------------------------------------------------------
+    def _texture(self, text, size_px, color=(1, 1, 1, 1)):
+        key = (text, int(size_px), tuple(color[:3]))
+        tex = self._tex_cache.get(key)
+        if tex is not None:
+            return tex
+        lbl = CoreLabel(text=text, font_size=int(size_px),
+                        color=(color[0], color[1], color[2], 1.0))
+        lbl.refresh()
+        tex = lbl.texture
+        if len(self._tex_cache) > 120:
+            self._tex_cache.clear()
+        self._tex_cache[key] = tex
+        return tex
+
+    def _draw_text(self, g, text, cx, cy, size_px, color=(1, 1, 1, 1)):
+        if not text:
+            return
+        tex = self._texture(text, size_px, color)
+        w, h = tex.width, tex.height
+        g.add(Color(color[0], color[1], color[2], 1.0))
+        g.add(Rectangle(texture=tex, pos=(cx - w / 2.0, cy - h / 2.0),
+                        size=(w, h)))
+
     def _redraw(self, *a):
         W, H = self._wh()
         g = self._draw_group
@@ -273,9 +289,6 @@ class LayoutEditorOverlay(FloatLayout):
             g.add(Color(col[0], col[1], col[2], 0.95))
             g.add(Line(rectangle=(blk.x, blk.y, blk.width, blk.height), width=2))
 
-        for _key, lbl in self._labels.items():
-            if _key not in ('hint', 'toast'):
-                lbl.text = ''
         if self.panel_open:
             px, py, pw, ph = self._panel_rect()
             g.add(Color(0.03, 0.03, 0.03, 0.90))
@@ -290,36 +303,21 @@ class LayoutEditorOverlay(FloatLayout):
             g.add(Rectangle(pos=(x, y), size=(w, h)))
             g.add(Color(1, 1, 1, 0.45))
             g.add(Line(rectangle=(x, y, w, h), width=1.5))
-            lbl = self._labels.get(key)
-            if lbl is not None:
-                lbl.text = c['text']
-                lbl.font_size = c['font']
-                lbl.color = (1, 1, 1, 1)
-                lbl.opacity = 1
-                lbl.pos = (x, y)
-                lbl.size = (w, h)
-                lbl.text_size = (w, h)
+            size_px = sp(int(c['font'].replace('sp', '')))
+            lines = str(c['text']).split('\n')
+            line_h = size_px * 1.3
+            total_h = line_h * len(lines)
+            cy = y + h / 2.0 + total_h / 2.0 - line_h / 2.0
+            for ln in lines:
+                self._draw_text(g, ln, x + w / 2.0, cy, size_px)
+                cy -= line_h
 
-        hint = self._labels.get('hint')
-        if hint is not None:
-            hint.text = 'drag block = move   |   pinch = scale'
-            hint.font_size = '12sp'
-            hint.color = (1, 1, 1, 0.85)
-            hint.pos = (0, 6)
-            hint.size = (W, 24)
-            hint.text_size = (W, 24)
+        self._draw_text(g, 'drag block = move   |   pinch = scale',
+                        W / 2.0, 18, sp(12), (1, 1, 1, 0.85))
 
-        toast = self._labels.get('toast')
-        if toast is not None:
-            if self._toast and time.time() < self._toast_until:
-                toast.text = self._toast
-                toast.font_size = '20sp'
-                toast.color = (0.45, 1.0, 0.55, 1)
-                toast.pos = (0, H * 0.5 - 24)
-                toast.size = (W, 48)
-                toast.text_size = (W, 48)
-            else:
-                toast.text = ''
+        if self._toast and time.time() < self._toast_until:
+            self._draw_text(g, self._toast, W / 2.0, H * 0.5,
+                            sp(20), (0.45, 1.0, 0.55, 1))
 
     # -- touches -----------------------------------------------------------
     def _hit(self, pos):
