@@ -1124,7 +1124,7 @@ class SettingsScreen(Screen):
         self.layout.add_widget(self.bg_bright_slider)
 
         self.bg_dim_label = Label(
-            text='Menu Backdrop Opacity: 24%',
+            text='Street Backdrop Dim: 24%',
             font_name=FONT_PATH if os.path.exists(FONT_PATH) else 'Roboto',
             font_size='18sp', color=(1, 0, 0, 1),
             size_hint=(1, None), height=36
@@ -1139,6 +1139,23 @@ class SettingsScreen(Screen):
         )
         self.bg_dim_slider.bind(value=self.on_bg_dim)
         self.layout.add_widget(self.bg_dim_slider)
+
+        self.menu_opacity_label = Label(
+            text='Menu Blocks Opacity: 100%',
+            font_name=FONT_PATH if os.path.exists(FONT_PATH) else 'Roboto',
+            font_size='18sp', color=(1, 0, 0, 1),
+            size_hint=(1, None), height=36
+        )
+        self.layout.add_widget(self.menu_opacity_label)
+        self.menu_opacity_slider = Slider(
+            min=0.1, max=1.0, value=1.0,
+            size_hint=(1, None), height=64,
+            value_track=True,
+            value_track_color=(1, 0, 0, 1),
+            value_track_width=8, background_width=6
+        )
+        self.menu_opacity_slider.bind(value=self.on_menu_opacity)
+        self.layout.add_widget(self.menu_opacity_slider)
 
         self.bg_speed_label = Label(
             text='Street Character Speed: 100%',
@@ -1335,8 +1352,10 @@ class SettingsScreen(Screen):
         self.bg_bright_slider.value = getattr(app, 'street_brightness', 1.0)
         self.bg_dim_slider.value = getattr(app, 'street_dim', 0.24)
         self.bg_speed_slider.value = getattr(app, 'street_walk_speed', 1.0)
+        self.menu_opacity_slider.value = getattr(app, 'menu_blocks_opacity', 1.0)
         self.on_bg_brightness(self.bg_bright_slider, self.bg_bright_slider.value)
         self.on_bg_dim(self.bg_dim_slider, self.bg_dim_slider.value)
+        self.on_menu_opacity(self.menu_opacity_slider, self.menu_opacity_slider.value)
         self.on_bg_speed(self.bg_speed_slider, self.bg_speed_slider.value)
 
     def _update_track_label(self):
@@ -1412,10 +1431,18 @@ class SettingsScreen(Screen):
     def on_bg_dim(self, slider, value):
         app = App.get_running_app()
         app.street_dim = float(value)
-        self.bg_dim_label.text = f'Menu Backdrop Opacity: {int(value * 100)}%'
+        self.bg_dim_label.text = f'Street Backdrop Dim: {int(value * 100)}%'
         rw = getattr(app, 'root_widget', None)
         if rw is not None and hasattr(rw, 'update_screen_dim'):
             rw.update_screen_dim(float(value))
+
+    def on_menu_opacity(self, slider, value):
+        app = App.get_running_app()
+        app.menu_blocks_opacity = float(value)
+        self.menu_opacity_label.text = f'Menu Blocks Opacity: {int(value * 100)}%'
+        rw = getattr(app, 'root_widget', None)
+        if rw is not None and hasattr(rw, 'update_menu_blocks_opacity'):
+            rw.update_menu_blocks_opacity(float(value))
 
     def on_bg_speed(self, slider, value):
         app = App.get_running_app()
@@ -1595,6 +1622,10 @@ class GameScreen(Screen):
         host.add_widget(block)
         self.add_widget(host)
         self._layout_block = block
+        try:
+            block.opacity = float(getattr(App.get_running_app(), 'menu_blocks_opacity', 1.0))
+        except Exception:
+            pass
         register_layout_block('game', 'content', block)
 
     def start_game(self):
@@ -2094,6 +2125,7 @@ class RootWidget(FloatLayout):
             self.street_bg.set_brightness(getattr(app, 'street_brightness', 1.0))
             self.street_bg.set_walk_speed(getattr(app, 'street_walk_speed', 1.0))
             self.update_screen_dim(getattr(app, 'street_dim', 0.24))
+            self.update_menu_blocks_opacity(getattr(app, 'menu_blocks_opacity', 1.0))
         self.refresh_background()
 
     def update_screen_dim(self, alpha):
@@ -2101,6 +2133,22 @@ class RootWidget(FloatLayout):
             c = getattr(scr, 'bg_color', None)
             if c is not None:
                 c.rgba = (0.0, 0.0, 0.0, float(alpha))
+
+    def update_menu_blocks_opacity(self, alpha):
+        try:
+            from .layout import REGISTRY
+        except Exception:
+            return
+        seen = set()
+        for blocks in list(REGISTRY.values()):
+            for blk in list(blocks.values()):
+                if id(blk) in seen:
+                    continue
+                seen.add(id(blk))
+                try:
+                    blk.opacity = float(alpha)
+                except Exception:
+                    pass
 
     def _set_crt(self, on):
         if on and not self._crt_on:
@@ -2160,6 +2208,7 @@ class RedAffairApp(App):
     street_brightness = 1.0
     street_dim = 0.24
     street_walk_speed = 1.0
+    menu_blocks_opacity = 1.0
 
     music_tracks = [
         asset_path('audio/track1.ogg'),

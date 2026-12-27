@@ -249,6 +249,12 @@ class WorkshopScreen(Screen):
             self.block_layer.add_widget(extra)
             register(page, bid, extra)
             self._extra_blocks.append(extra)
+            try:
+                app = App.get_running_app()
+                if app is not None and hasattr(app, 'menu_blocks_opacity'):
+                    extra.opacity = float(app.menu_blocks_opacity)
+            except Exception:
+                pass
 
     def _build_panel(self, key):
         if key == 'home':
