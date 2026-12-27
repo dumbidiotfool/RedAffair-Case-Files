@@ -5,8 +5,9 @@ every other screen), overlays the live blocks, lets you drag a block to move
 it and pinch it to scale it, and copies/exports every block's coordinates as
 text. Coordinates are saved to <user_data_dir>/layout.json and applied live.
 
-All controls are drawn and hit-tested directly in this widget (no child
-buttons), so they work independent of layout passes or touch grabbing.
+The control drawer is drawn and hit-tested directly in this widget. It sits
+collapsed as a MENU tab on the left edge and pulls out into a vertical column
+of labelled buttons.
 """
 
 import math
@@ -46,14 +47,13 @@ def _fmt_line(page, block, r):
 
 
 class LayoutEditorOverlay(FloatLayout):
-    BAR_H = 66
-
     def __init__(self, root, **kwargs):
         super().__init__(**kwargs)
         self.size_hint = (None, None)
         self.root_widget = root
         self.sm = root.sm
         self.index = 0
+        self.panel_open = False
         self._active = {}
         self._pinch = None
         self._redraw_ev = None
@@ -68,10 +68,11 @@ class LayoutEditorOverlay(FloatLayout):
         self.canvas.add(self._draw_group)
 
         self._labels = {}
-        for key in ('prev', 'page', 'next', 'copy', 'view', 'reset',
-                    'close', 'hint', 'toast'):
+        for key in ('menu_toggle', 'page', 'prev', 'next', 'copy', 'view',
+                    'reset', 'close', 'hint', 'toast'):
             lbl = Label(text='', halign='center', valign='middle',
-                        color=(1, 1, 1, 1), font_size='15sp')
+                        color=(1, 1, 1, 1), font_size='16sp',
+                        size_hint=(None, None), pos_hint={})
             self.add_widget(lbl)
             self._labels[key] = lbl
 
@@ -192,37 +193,50 @@ class LayoutEditorOverlay(FloatLayout):
     def _next(self, *a):
         self._goto(self.index + 1)
 
-    # -- controls ----------------------------------------------------------
+    # -- drawer ------------------------------------------------------------
     def _page_text(self):
         page = self._page() or ''
-        return f'{self.index + 1}/{len(self.pages)}  {page}'
+        return f'{self.index + 1}/{len(self.pages)}\n{page}'
+
+    def _panel_rect(self):
+        W, H = self._wh()
+        return (0.0, 0.0, min(250.0, max(170.0, W * 0.44)), H)
 
     def _controls(self):
         W, H = self._wh()
-        bh = self.BAR_H
-        y = H - bh - max(20, int(H * 0.045))
-        gap = 4.0
-        x = 6.0
-        fixed = 58 + 58 + 104 + 92 + 92 + 58
-        page_w = max(120.0, W - fixed - gap * 6 - 12.0)
         rects = {}
+        if not self.panel_open:
+            bw, bh = 62.0, 104.0
+            rects['menu_toggle'] = {
+                'text': 'MENU', 'rect': (0.0, H * 0.5 - bh / 2.0, bw, bh),
+                'color': (0.10, 0.10, 0.10, 0.92), 'font': '15sp'}
+            return rects
 
-        def put(key, text, w, color, font='15sp'):
-            nonlocal x
-            rects[key] = {'text': text, 'rect': (x, y, w, bh),
-                          'color': color, 'font': font}
-            x += w + gap
-
-        put('prev', '<', 58, (0.20, 0.20, 0.20, 1), '20sp')
-        rects['page'] = {'text': self._page_text(), 'rect': (x, y, page_w, bh),
-                         'color': (0.05, 0.05, 0.05, 1),
-                         'font': '13sp' if len(self._page_text()) <= 26 else '11sp'}
-        x += page_w + gap
-        put('next', '>', 58, (0.20, 0.20, 0.20, 1), '20sp')
-        put('copy', 'COPY', 104, (0.06, 0.34, 0.38, 1))
-        put('view', 'VIEW', 92, (0.45, 0.06, 0.06, 1))
-        put('reset', 'RESET', 92, (0.20, 0.20, 0.20, 1))
-        put('close', 'X', 58, (0.35, 0.0, 0.0, 1), '18sp')
+        px, py, pw, ph = self._panel_rect()
+        x = px + 10.0
+        w = pw - 20.0
+        top = H - max(28.0, H * 0.05)
+        rects['menu_toggle'] = {
+            'text': 'HIDE', 'rect': (x, top - 54.0, w, 54.0),
+            'color': (0.14, 0.14, 0.14, 0.95), 'font': '17sp'}
+        y = top - 54.0 - 8.0 - 72.0
+        rects['page'] = {
+            'text': self._page_text(), 'rect': (x, y, w, 72.0),
+            'color': (0.05, 0.05, 0.05, 0.85), 'font': '13sp'}
+        y -= 10.0
+        buttons = [
+            ('prev', 'PREV', (0.22, 0.22, 0.22, 0.95)),
+            ('next', 'NEXT', (0.22, 0.22, 0.22, 0.95)),
+            ('copy', 'COPY COORDS', (0.06, 0.34, 0.38, 0.95)),
+            ('view', 'VIEW COORDS', (0.45, 0.06, 0.06, 0.95)),
+            ('reset', 'RESET PAGE', (0.22, 0.22, 0.22, 0.95)),
+            ('close', 'CLOSE', (0.35, 0.0, 0.0, 0.95)),
+        ]
+        for key, text, color in buttons:
+            y -= 62.0
+            rects[key] = {'text': text, 'rect': (x, y, w, 54.0),
+                          'color': color, 'font': '16sp'}
+            y -= 8.0
         return rects
 
     @staticmethod
@@ -231,7 +245,10 @@ class LayoutEditorOverlay(FloatLayout):
         return x <= pos[0] <= x + w and y <= pos[1] <= y + h
 
     def _run_action(self, key):
-        if key == 'prev':
+        if key == 'menu_toggle':
+            self.panel_open = not self.panel_open
+            self._redraw()
+        elif key == 'prev':
             self._prev()
         elif key == 'next':
             self._next()
@@ -256,18 +273,29 @@ class LayoutEditorOverlay(FloatLayout):
             g.add(Color(col[0], col[1], col[2], 0.95))
             g.add(Line(rectangle=(blk.x, blk.y, blk.width, blk.height), width=2))
 
+        for _key, lbl in self._labels.items():
+            if _key not in ('hint', 'toast'):
+                lbl.text = ''
+        if self.panel_open:
+            px, py, pw, ph = self._panel_rect()
+            g.add(Color(0.03, 0.03, 0.03, 0.90))
+            g.add(Rectangle(pos=(px, py), size=(pw, ph)))
+            g.add(Color(1, 1, 1, 0.25))
+            g.add(Line(rectangle=(px, py, pw, ph), width=1.5))
+
         for key, c in self._controls().items():
             x, y, w, h = c['rect']
             col = c['color']
-            g.add(Color(col[0], col[1], col[2], 0.92))
+            g.add(Color(col[0], col[1], col[2], col[3]))
             g.add(Rectangle(pos=(x, y), size=(w, h)))
-            g.add(Color(1, 1, 1, 0.35))
-            g.add(Line(rectangle=(x, y, w, h), width=1))
+            g.add(Color(1, 1, 1, 0.45))
+            g.add(Line(rectangle=(x, y, w, h), width=1.5))
             lbl = self._labels.get(key)
             if lbl is not None:
                 lbl.text = c['text']
                 lbl.font_size = c['font']
                 lbl.color = (1, 1, 1, 1)
+                lbl.opacity = 1
                 lbl.pos = (x, y)
                 lbl.size = (w, h)
                 lbl.text_size = (w, h)
@@ -301,11 +329,16 @@ class LayoutEditorOverlay(FloatLayout):
         return None
 
     def on_touch_down(self, touch):
-        for key, c in self._controls().items():
+        controls = self._controls()
+        for key, c in controls.items():
             if key == 'page':
                 continue
             if self._in_rect(touch.pos, c['rect']):
                 self._run_action(key)
+                return True
+        if self.panel_open:
+            px, py, pw, ph = self._panel_rect()
+            if self._in_rect(touch.pos, (px, py, pw, ph)):
                 return True
         blk = self._hit(touch.pos)
         if blk is None:

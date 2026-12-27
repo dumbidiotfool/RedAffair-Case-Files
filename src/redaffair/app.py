@@ -494,11 +494,15 @@ class SplashScreen(Screen):
     def _reveal_all(self, *args):
         if self._revealed:
             return
+        sm = self.manager
+        if sm is None or getattr(sm, 'current', None) != self.name:
+            Clock.schedule_once(self._reveal_all, 0.04)
+            return
         lw, lh = self.layout.width or 0, self.layout.height or 0
-        sw, sh = self.width or 0, self.height or 0
-        if (lw <= 1 or lh <= 1 or sw <= 1 or
+        sw, sh = sm.width or 0, sm.height or 0
+        if (lw <= 1 or lh <= 1 or sw <= 1 or sh <= 1 or
                 abs(lw - sw) > 2 or abs(lh - sh) > 2):
-            Clock.schedule_once(self._reveal_all, 0.03)
+            Clock.schedule_once(self._reveal_all, 0.04)
             return
         try:
             self.layout.do_layout()
