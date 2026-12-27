@@ -1115,16 +1115,16 @@ class SettingsScreen(Screen):
         self.layout.add_widget(self.bg_bright_label)
         self.bg_bright_slider = Slider(
             min=0.3, max=2.2, value=1.0,
-            size_hint=(1, None), height=56,
+            size_hint=(1, None), height=64,
+            value_track=True,
             value_track_color=(1, 0, 0, 1),
-            value_track_width=6, background_width=3,
-            cursor_image=asset_path('assets/slider.png'), cursor_size=(0, 0)
+            value_track_width=8, background_width=6
         )
         self.bg_bright_slider.bind(value=self.on_bg_brightness)
         self.layout.add_widget(self.bg_bright_slider)
 
         self.bg_dim_label = Label(
-            text='Street Backdrop Dim: 24%',
+            text='Menu Backdrop Opacity: 24%',
             font_name=FONT_PATH if os.path.exists(FONT_PATH) else 'Roboto',
             font_size='18sp', color=(1, 0, 0, 1),
             size_hint=(1, None), height=36
@@ -1132,10 +1132,10 @@ class SettingsScreen(Screen):
         self.layout.add_widget(self.bg_dim_label)
         self.bg_dim_slider = Slider(
             min=0.0, max=0.85, value=0.24,
-            size_hint=(1, None), height=56,
+            size_hint=(1, None), height=64,
+            value_track=True,
             value_track_color=(1, 0, 0, 1),
-            value_track_width=6, background_width=3,
-            cursor_image=asset_path('assets/slider.png'), cursor_size=(0, 0)
+            value_track_width=8, background_width=6
         )
         self.bg_dim_slider.bind(value=self.on_bg_dim)
         self.layout.add_widget(self.bg_dim_slider)
@@ -1149,10 +1149,10 @@ class SettingsScreen(Screen):
         self.layout.add_widget(self.bg_speed_label)
         self.bg_speed_slider = Slider(
             min=0.2, max=2.5, value=1.0,
-            size_hint=(1, None), height=56,
+            size_hint=(1, None), height=64,
+            value_track=True,
             value_track_color=(1, 0, 0, 1),
-            value_track_width=6, background_width=3,
-            cursor_image=asset_path('assets/slider.png'), cursor_size=(0, 0)
+            value_track_width=8, background_width=6
         )
         self.bg_speed_slider.bind(value=self.on_bg_speed)
         self.layout.add_widget(self.bg_speed_slider)
@@ -1412,7 +1412,7 @@ class SettingsScreen(Screen):
     def on_bg_dim(self, slider, value):
         app = App.get_running_app()
         app.street_dim = float(value)
-        self.bg_dim_label.text = f'Street Backdrop Dim: {int(value * 100)}%'
+        self.bg_dim_label.text = f'Menu Backdrop Opacity: {int(value * 100)}%'
         rw = getattr(app, 'root_widget', None)
         if rw is not None and hasattr(rw, 'update_screen_dim'):
             rw.update_screen_dim(float(value))

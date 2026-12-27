@@ -105,7 +105,7 @@ class RainStreetBackground(Widget):
         w = {
             'x': x, 'dir': dir_, 'speed': speed, 'base_y': base_y,
             'size': size, 'phase': rng.random() * math.pi * 2,
-            'step': max(0.8, (speed / max(1.0, size)) * 6.0),
+            'step': max(0.6, math.pi * speed / (2.0 * 0.22 * max(1.0, size))),
             'kind': kind, 'rim': rim, 'weapon': None, 'active': True,
         }
         with self.canvas:
@@ -387,7 +387,7 @@ class RainStreetBackground(Widget):
         w['dir'] = 1 if rng.random() < 0.5 else -1
         w['x'] = (-w['size'] * 0.5 - 30) if w['dir'] > 0 else (W + w['size'] * 0.5 + 30)
         w['speed'] = w['size'] * (0.65 + rng.random() * 0.20)
-        w['step'] = max(0.8, (w['speed'] / max(1.0, w['size'])) * 6.0)
+        w['step'] = max(0.6, math.pi * w['speed'] / (2.0 * 0.22 * max(1.0, w['size'])))
         w['phase'] = rng.random() * math.pi * 2
         w['active'] = True
         self._show_walker_graphics(w)
@@ -447,20 +447,33 @@ class RainStreetBackground(Widget):
                 w['hat'].size = (S * 0.26, S * 0.05)
             hip_leg = hip_y
 
-        swing = stride * S * 0.22
-        foot_y = base_y + bob
-        w['leg1'].points = [x - S * 0.05, hip_leg, x - S * 0.05 + swing, foot_y]
-        w['leg2'].points = [x + S * 0.05, hip_leg, x + S * 0.05 - swing, foot_y]
+        amp = S * 0.22
+        def foot_offset(ph):
+            ph = ph % (math.pi * 2.0)
+            if ph <= math.pi:
+                # stance: foot moves back linearly at ground speed
+                rel = amp * (1.0 - 2.0 * (ph / math.pi))
+                lift = 0.0
+            else:
+                u = (ph - math.pi) / math.pi
+                rel = -amp + 2.0 * amp * u
+                lift = math.sin(math.pi * u) * S * 0.08
+            return rel, lift
+        rel1, lift1 = foot_offset(w['phase'])
+        rel2, lift2 = foot_offset(w['phase'] + math.pi)
+        d = w['dir']
+        w['leg1'].points = [x - S * 0.05, hip_leg, x + d * rel1, base_y + bob + lift1]
+        w['leg2'].points = [x + S * 0.05, hip_leg, x + d * rel2, base_y + bob + lift2]
+        swing = math.sin(w['phase'])
         arm_y = shoulder_y - S * 0.10
         if kind == 'hoodie':
             arm_len = S * 0.16
-            arm_x = S * 0.02
             w['arm1'].points = [x - S * 0.06, arm_y, x - S * 0.06, arm_y - arm_len]
             w['arm2'].points = [x + S * 0.06, arm_y, x + S * 0.06, arm_y - arm_len]
         else:
             arm_x = S * 0.02
-            w['arm1'].points = [x - arm_x, arm_y, x - arm_x - swing * 0.6, arm_y - S * 0.20]
-            w['arm2'].points = [x + arm_x, arm_y, x + arm_x + swing * 0.6, arm_y - S * 0.20]
+            w['arm1'].points = [x - arm_x, arm_y, x - arm_x - swing * S * 0.13, arm_y - S * 0.20]
+            w['arm2'].points = [x + arm_x, arm_y, x + arm_x + swing * S * 0.13, arm_y - S * 0.20]
         w['rim_line'].points = [
             x + w['dir'] * S * 0.10, shoulder_y - S * 0.05,
             x + w['dir'] * S * 0.12, hip_leg + S * 0.05,
