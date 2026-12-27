@@ -78,7 +78,7 @@ class WorkshopScreen(Screen):
 
         root = FloatLayout(size_hint=(1, 1))
         with root.canvas.before:
-            Color(0, 0, 0, 0.68)
+            self.bg_color = Color(0, 0, 0, 0.24)
             self.bg_rect = Rectangle(size=root.size, pos=root.pos)
         root.bind(size=self._update_bg, pos=self._update_bg)
 

@@ -763,7 +763,7 @@ class CaseSelectScreen(Screen):
         super().__init__(**kwargs)
         layout = BoxLayout(orientation='vertical', padding=[50, 90 + _top_gap(), 50, 50], spacing=20)
         with self.canvas.before:
-            Color(0, 0, 0, 0.68)
+            self.bg_color = Color(0, 0, 0, 0.24)
             self.bg_rect = Rectangle(size=self.size, pos=self.pos)
         self.bind(size=self._update_bg, pos=self._update_bg)
 
@@ -837,7 +837,7 @@ class MenuScreen(Screen):
         super().__init__(**kwargs)
         layout = BoxLayout(orientation='vertical', padding=[50, 90 + _top_gap(), 50, 50], spacing=20)
         with self.canvas.before:
-            Color(0, 0, 0, 0.68)
+            self.bg_color = Color(0, 0, 0, 0.24)
             self.bg_rect = Rectangle(size=self.size, pos=self.pos)
         self.bind(size=self._update_bg, pos=self._update_bg)
 
@@ -929,7 +929,7 @@ class AboutScreen(Screen):
         super().__init__(**kwargs)
         layout = BoxLayout(orientation='vertical', padding=[50, 90 + _top_gap(), 50, 50], spacing=20)
         with self.canvas.before:
-            Color(0, 0, 0, 0.68)
+            self.bg_color = Color(0, 0, 0, 0.24)
             self.bg_rect = Rectangle(size=self.size, pos=self.pos)
         self.bind(size=self._update_bg, pos=self._update_bg)
 
@@ -1014,7 +1014,7 @@ class DonateScreen(Screen):
         super().__init__(**kwargs)
         layout = BoxLayout(orientation='vertical', padding=[50, 90 + _top_gap(), 50, 50], spacing=30)
         with self.canvas.before:
-            Color(0, 0, 0, 0.68)
+            self.bg_color = Color(0, 0, 0, 0.24)
             self.bg_rect = Rectangle(size=self.size, pos=self.pos)
         self.bind(size=self._update_bg, pos=self._update_bg)
 
@@ -1084,7 +1084,7 @@ class SettingsScreen(Screen):
         self.layout.bind(minimum_height=self.layout.setter('height'))
 
         with self.canvas.before:
-            Color(0, 0, 0, 0.68)
+            self.bg_color = Color(0, 0, 0, 0.24)
             self.bg_rect = Rectangle(size=self.size, pos=self.pos)
         self.bind(size=self._update_bg, pos=self._update_bg)
 
@@ -1162,6 +1162,40 @@ class SettingsScreen(Screen):
         )
         self.dyslexic_font_toggle.bind(on_press=self.toggle_dyslexic_font)
         self.layout.add_widget(self.dyslexic_font_toggle)
+
+        self.bg_bright_label = Label(
+            text='Background Brightness: 100%',
+            font_name=FONT_PATH if os.path.exists(FONT_PATH) else 'Roboto',
+            font_size='18sp', color=(1, 0, 0, 1),
+            size_hint=(1, None), height=40
+        )
+        self.layout.add_widget(self.bg_bright_label)
+        self.bg_bright_slider = Slider(
+            min=0.3, max=2.2, value=1.0,
+            size_hint=(1, None), height=60,
+            value_track_color=(1, 0, 0, 1),
+            value_track_width=6, background_width=3,
+            cursor_image=asset_path('assets/slider.png'), cursor_size=(0, 0)
+        )
+        self.bg_bright_slider.bind(value=self.on_bg_brightness)
+        self.layout.add_widget(self.bg_bright_slider)
+
+        self.bg_dim_label = Label(
+            text='Backdrop Dim: 24%',
+            font_name=FONT_PATH if os.path.exists(FONT_PATH) else 'Roboto',
+            font_size='18sp', color=(1, 0, 0, 1),
+            size_hint=(1, None), height=40
+        )
+        self.layout.add_widget(self.bg_dim_label)
+        self.bg_dim_slider = Slider(
+            min=0.0, max=0.85, value=0.24,
+            size_hint=(1, None), height=60,
+            value_track_color=(1, 0, 0, 1),
+            value_track_width=6, background_width=3,
+            cursor_image=asset_path('assets/slider.png'), cursor_size=(0, 0)
+        )
+        self.bg_dim_slider.bind(value=self.on_bg_dim)
+        self.layout.add_widget(self.bg_dim_slider)
 
         self.palette_button = Button(
             text='Configure Palette',
@@ -1271,6 +1305,10 @@ class SettingsScreen(Screen):
         self._update_vol_bar()
         self.dyslexic_font_toggle.state = 'down' if app.use_dyslexic_font else 'normal'
         self.dyslexic_font_toggle.text = 'Dyslexic Font: ON' if app.use_dyslexic_font else 'Dyslexic Font: OFF'
+        self.bg_bright_slider.value = getattr(app, 'street_brightness', 1.0)
+        self.bg_dim_slider.value = getattr(app, 'street_dim', 0.24)
+        self.on_bg_brightness(self.bg_bright_slider, self.bg_bright_slider.value)
+        self.on_bg_dim(self.bg_dim_slider, self.bg_dim_slider.value)
 
     def _update_track_label(self):
         app = App.get_running_app()
@@ -1334,6 +1372,22 @@ class SettingsScreen(Screen):
     def open_palette(self, instance):
         self.manager.current = 'palette'
 
+    def on_bg_brightness(self, slider, value):
+        app = App.get_running_app()
+        app.street_brightness = float(value)
+        self.bg_bright_label.text = f'Background Brightness: {int(value * 100)}%'
+        rw = getattr(app, 'root_widget', None)
+        if rw is not None and getattr(rw, 'street_bg', None) is not None:
+            rw.street_bg.set_brightness(float(value))
+
+    def on_bg_dim(self, slider, value):
+        app = App.get_running_app()
+        app.street_dim = float(value)
+        self.bg_dim_label.text = f'Backdrop Dim: {int(value * 100)}%'
+        rw = getattr(app, 'root_widget', None)
+        if rw is not None and hasattr(rw, 'update_screen_dim'):
+            rw.update_screen_dim(float(value))
+
     def on_volume_change(self, instance, value):
         app = App.get_running_app()
         app.set_music_volume(value)
@@ -1358,7 +1412,7 @@ class PaletteScreen(Screen):
         self.layout.bind(minimum_height=self.layout.setter('height'))
 
         with self.canvas.before:
-            Color(0, 0, 0, 0.68)
+            self.bg_color = Color(0, 0, 0, 0.24)
             self.bg_rect = Rectangle(size=self.size, pos=self.pos)
         self.bind(size=self._update_bg, pos=self._update_bg)
 
@@ -1536,7 +1590,7 @@ class CheatsScreen(Screen):
         super().__init__(**kwargs)
         layout = BoxLayout(orientation='vertical', padding=[50, 90 + _top_gap(), 50, 50], spacing=30)
         with self.canvas.before:
-            Color(0, 0, 0, 0.68)
+            self.bg_color = Color(0, 0, 0, 0.24)
             self.bg_rect = Rectangle(size=self.size, pos=self.pos)
         self.bind(size=self._update_bg, pos=self._update_bg)
 
@@ -1628,7 +1682,7 @@ class SoundTestScreen(Screen):
         super().__init__(**kwargs)
         self.layout = BoxLayout(orientation='vertical', padding=[20, 20 + _top_gap(), 20, 20], spacing=20)
         with self.canvas.before:
-            Color(0, 0, 0, 0.68)
+            self.bg_color = Color(0, 0, 0, 0.24)
             self.bg_rect = Rectangle(size=self.size, pos=self.pos)
         self.bind(size=self._update_bg, pos=self._update_bg)
 
@@ -1730,7 +1784,7 @@ class FontPreviewScreen(Screen):
                                 spacing=14, size_hint_y=None)
         self.layout.bind(minimum_height=self.layout.setter('height'))
         with self.canvas.before:
-            Color(0, 0, 0, 0.68)
+            self.bg_color = Color(0, 0, 0, 0.24)
             self.bg_rect = Rectangle(size=self.size, pos=self.pos)
         self.bind(size=self._update_bg, pos=self._update_bg)
 
@@ -1906,7 +1960,7 @@ class AsciiPreviewScreen(Screen):
         super().__init__(**kwargs)
         self.layout = BoxLayout(orientation='vertical', padding=[20, 80 + _top_gap(), 20, 20], spacing=10)
         with self.canvas.before:
-            Color(0, 0, 0, 0.68)
+            self.bg_color = Color(0, 0, 0, 0.24)
             self.bg_rect = Rectangle(size=self.size, pos=self.pos)
         self.bind(size=self._update_bg, pos=self._update_bg)
 
@@ -1998,7 +2052,17 @@ class RootWidget(FloatLayout):
         self.add_widget(self.crt_overlay)
         self._crt_on = False
         self.sm.bind(current=self.refresh_background)
+        app = App.get_running_app()
+        if app is not None:
+            self.street_bg.set_brightness(getattr(app, 'street_brightness', 1.0))
+            self.update_screen_dim(getattr(app, 'street_dim', 0.24))
         self.refresh_background()
+
+    def update_screen_dim(self, alpha):
+        for scr in self.sm.screens:
+            c = getattr(scr, 'bg_color', None)
+            if c is not None:
+                c.rgba = (0.0, 0.0, 0.0, float(alpha))
 
     def _set_crt(self, on):
         if on and not self._crt_on:
@@ -2055,6 +2119,8 @@ class RedAffairApp(App):
     cheat_unlimited_cuffs = False
     cheat_god_mode = False
     cheat_infinite_countenance = False
+    street_brightness = 1.0
+    street_dim = 0.24
 
     music_tracks = [
         asset_path('audio/track1.ogg'),
