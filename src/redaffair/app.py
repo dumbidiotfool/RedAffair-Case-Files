@@ -1098,6 +1098,66 @@ class SettingsScreen(Screen):
         )
         self.layout.add_widget(header)
 
+        bg_hdr = Label(
+            text='STREET BACKGROUND',
+            font_name=FONT_PATH if os.path.exists(FONT_PATH) else 'Roboto',
+            font_size='20sp', color=(1, 0, 0, 1),
+            size_hint=(1, None), height=44
+        )
+        self.layout.add_widget(bg_hdr)
+
+        self.bg_bright_label = Label(
+            text='Street Brightness: 100%',
+            font_name=FONT_PATH if os.path.exists(FONT_PATH) else 'Roboto',
+            font_size='18sp', color=(1, 0, 0, 1),
+            size_hint=(1, None), height=36
+        )
+        self.layout.add_widget(self.bg_bright_label)
+        self.bg_bright_slider = Slider(
+            min=0.3, max=2.2, value=1.0,
+            size_hint=(1, None), height=56,
+            value_track_color=(1, 0, 0, 1),
+            value_track_width=6, background_width=3,
+            cursor_image=asset_path('assets/slider.png'), cursor_size=(0, 0)
+        )
+        self.bg_bright_slider.bind(value=self.on_bg_brightness)
+        self.layout.add_widget(self.bg_bright_slider)
+
+        self.bg_dim_label = Label(
+            text='Street Backdrop Dim: 24%',
+            font_name=FONT_PATH if os.path.exists(FONT_PATH) else 'Roboto',
+            font_size='18sp', color=(1, 0, 0, 1),
+            size_hint=(1, None), height=36
+        )
+        self.layout.add_widget(self.bg_dim_label)
+        self.bg_dim_slider = Slider(
+            min=0.0, max=0.85, value=0.24,
+            size_hint=(1, None), height=56,
+            value_track_color=(1, 0, 0, 1),
+            value_track_width=6, background_width=3,
+            cursor_image=asset_path('assets/slider.png'), cursor_size=(0, 0)
+        )
+        self.bg_dim_slider.bind(value=self.on_bg_dim)
+        self.layout.add_widget(self.bg_dim_slider)
+
+        self.bg_speed_label = Label(
+            text='Street Character Speed: 100%',
+            font_name=FONT_PATH if os.path.exists(FONT_PATH) else 'Roboto',
+            font_size='18sp', color=(1, 0, 0, 1),
+            size_hint=(1, None), height=36
+        )
+        self.layout.add_widget(self.bg_speed_label)
+        self.bg_speed_slider = Slider(
+            min=0.2, max=2.5, value=1.0,
+            size_hint=(1, None), height=56,
+            value_track_color=(1, 0, 0, 1),
+            value_track_width=6, background_width=3,
+            cursor_image=asset_path('assets/slider.png'), cursor_size=(0, 0)
+        )
+        self.bg_speed_slider.bind(value=self.on_bg_speed)
+        self.layout.add_widget(self.bg_speed_slider)
+
+
         self.theme_toggle = ToggleButton(
             text='Dark Mode (Red on Black)',
             state='down',
@@ -1163,39 +1223,6 @@ class SettingsScreen(Screen):
         self.dyslexic_font_toggle.bind(on_press=self.toggle_dyslexic_font)
         self.layout.add_widget(self.dyslexic_font_toggle)
 
-        self.bg_bright_label = Label(
-            text='Background Brightness: 100%',
-            font_name=FONT_PATH if os.path.exists(FONT_PATH) else 'Roboto',
-            font_size='18sp', color=(1, 0, 0, 1),
-            size_hint=(1, None), height=40
-        )
-        self.layout.add_widget(self.bg_bright_label)
-        self.bg_bright_slider = Slider(
-            min=0.3, max=2.2, value=1.0,
-            size_hint=(1, None), height=60,
-            value_track_color=(1, 0, 0, 1),
-            value_track_width=6, background_width=3,
-            cursor_image=asset_path('assets/slider.png'), cursor_size=(0, 0)
-        )
-        self.bg_bright_slider.bind(value=self.on_bg_brightness)
-        self.layout.add_widget(self.bg_bright_slider)
-
-        self.bg_dim_label = Label(
-            text='Backdrop Dim: 24%',
-            font_name=FONT_PATH if os.path.exists(FONT_PATH) else 'Roboto',
-            font_size='18sp', color=(1, 0, 0, 1),
-            size_hint=(1, None), height=40
-        )
-        self.layout.add_widget(self.bg_dim_label)
-        self.bg_dim_slider = Slider(
-            min=0.0, max=0.85, value=0.24,
-            size_hint=(1, None), height=60,
-            value_track_color=(1, 0, 0, 1),
-            value_track_width=6, background_width=3,
-            cursor_image=asset_path('assets/slider.png'), cursor_size=(0, 0)
-        )
-        self.bg_dim_slider.bind(value=self.on_bg_dim)
-        self.layout.add_widget(self.bg_dim_slider)
 
         self.palette_button = Button(
             text='Configure Palette',
@@ -1307,8 +1334,10 @@ class SettingsScreen(Screen):
         self.dyslexic_font_toggle.text = 'Dyslexic Font: ON' if app.use_dyslexic_font else 'Dyslexic Font: OFF'
         self.bg_bright_slider.value = getattr(app, 'street_brightness', 1.0)
         self.bg_dim_slider.value = getattr(app, 'street_dim', 0.24)
+        self.bg_speed_slider.value = getattr(app, 'street_walk_speed', 1.0)
         self.on_bg_brightness(self.bg_bright_slider, self.bg_bright_slider.value)
         self.on_bg_dim(self.bg_dim_slider, self.bg_dim_slider.value)
+        self.on_bg_speed(self.bg_speed_slider, self.bg_speed_slider.value)
 
     def _update_track_label(self):
         app = App.get_running_app()
@@ -1375,7 +1404,7 @@ class SettingsScreen(Screen):
     def on_bg_brightness(self, slider, value):
         app = App.get_running_app()
         app.street_brightness = float(value)
-        self.bg_bright_label.text = f'Background Brightness: {int(value * 100)}%'
+        self.bg_bright_label.text = f'Street Brightness: {int(value * 100)}%'
         rw = getattr(app, 'root_widget', None)
         if rw is not None and getattr(rw, 'street_bg', None) is not None:
             rw.street_bg.set_brightness(float(value))
@@ -1383,10 +1412,18 @@ class SettingsScreen(Screen):
     def on_bg_dim(self, slider, value):
         app = App.get_running_app()
         app.street_dim = float(value)
-        self.bg_dim_label.text = f'Backdrop Dim: {int(value * 100)}%'
+        self.bg_dim_label.text = f'Street Backdrop Dim: {int(value * 100)}%'
         rw = getattr(app, 'root_widget', None)
         if rw is not None and hasattr(rw, 'update_screen_dim'):
             rw.update_screen_dim(float(value))
+
+    def on_bg_speed(self, slider, value):
+        app = App.get_running_app()
+        app.street_walk_speed = float(value)
+        self.bg_speed_label.text = f'Street Character Speed: {int(value * 100)}%'
+        rw = getattr(app, 'root_widget', None)
+        if rw is not None and getattr(rw, 'street_bg', None) is not None:
+            rw.street_bg.set_walk_speed(float(value))
 
     def on_volume_change(self, instance, value):
         app = App.get_running_app()
@@ -2055,6 +2092,7 @@ class RootWidget(FloatLayout):
         app = App.get_running_app()
         if app is not None:
             self.street_bg.set_brightness(getattr(app, 'street_brightness', 1.0))
+            self.street_bg.set_walk_speed(getattr(app, 'street_walk_speed', 1.0))
             self.update_screen_dim(getattr(app, 'street_dim', 0.24))
         self.refresh_background()
 
@@ -2121,6 +2159,7 @@ class RedAffairApp(App):
     cheat_infinite_countenance = False
     street_brightness = 1.0
     street_dim = 0.24
+    street_walk_speed = 1.0
 
     music_tracks = [
         asset_path('audio/track1.ogg'),

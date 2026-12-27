@@ -50,6 +50,7 @@ class RainStreetBackground(Widget):
         self._armed_timer = 0.0
         self._built_size = (0.0, 0.0)
         self._brightness = 1.0
+        self._walk_scale = 1.0
         self.bind(size=self._on_size, pos=self._on_size)
         self._ev = Clock.schedule_interval(self._tick, 1.0 / 30.0)
 
@@ -61,6 +62,13 @@ class RainStreetBackground(Widget):
         c = Color(1, 1, 1, 1)
         self._set_color(c, r, g, b, a)
         return c
+
+    def set_walk_speed(self, value):
+        try:
+            value = float(value)
+        except Exception:
+            return
+        self._walk_scale = max(0.2, min(2.5, value))
 
     def set_brightness(self, value):
         try:
@@ -97,8 +105,8 @@ class RainStreetBackground(Widget):
         w = {
             'x': x, 'dir': dir_, 'speed': speed, 'base_y': base_y,
             'size': size, 'phase': rng.random() * math.pi * 2,
-            'step': 3.0 + rng.random() * 1.4, 'kind': kind,
-            'rim': rim, 'weapon': None, 'active': True,
+            'step': max(0.8, (speed / max(1.0, size)) * 6.0),
+            'kind': kind, 'rim': rim, 'weapon': None, 'active': True,
         }
         with self.canvas:
             w['ink'] = self._c(0.01, 0.02, 0.03, 0.95)
@@ -286,7 +294,7 @@ class RainStreetBackground(Widget):
             kind = WALKER_KINDS[k % len(WALKER_KINDS)]
             x = rng.random() * (W + 200) - 100
             dir_ = 1 if rng.random() < 0.5 else -1
-            speed = 14.0 + rng.random() * 22.0
+            speed = size * (0.36 + rng.random() * 0.22)
             self._walkers.append(self._make_walker(rng, x, dir_, speed, base_y, size, kind))
         self._walkers.sort(key=lambda w: w['base_y'])
 
@@ -378,7 +386,8 @@ class RainStreetBackground(Widget):
         w['kind'] = rng.choice(WALKER_KINDS)
         w['dir'] = 1 if rng.random() < 0.5 else -1
         w['x'] = (-w['size'] * 0.5 - 30) if w['dir'] > 0 else (W + w['size'] * 0.5 + 30)
-        w['speed'] = 24.0 + rng.random() * 16.0
+        w['speed'] = w['size'] * (0.65 + rng.random() * 0.20)
+        w['step'] = max(0.8, (w['speed'] / max(1.0, w['size'])) * 6.0)
         w['phase'] = rng.random() * math.pi * 2
         w['active'] = True
         self._show_walker_graphics(w)
@@ -438,7 +447,7 @@ class RainStreetBackground(Widget):
                 w['hat'].size = (S * 0.26, S * 0.05)
             hip_leg = hip_y
 
-        swing = stride * S * 0.26
+        swing = stride * S * 0.22
         foot_y = base_y + bob
         w['leg1'].points = [x - S * 0.05, hip_leg, x - S * 0.05 + swing, foot_y]
         w['leg2'].points = [x + S * 0.05, hip_leg, x + S * 0.05 - swing, foot_y]
@@ -450,8 +459,8 @@ class RainStreetBackground(Widget):
             w['arm2'].points = [x + S * 0.06, arm_y, x + S * 0.06, arm_y - arm_len]
         else:
             arm_x = S * 0.02
-            w['arm1'].points = [x - arm_x, arm_y, x - arm_x - swing * 0.7, arm_y - S * 0.24]
-            w['arm2'].points = [x + arm_x, arm_y, x + arm_x + swing * 0.7, arm_y - S * 0.24]
+            w['arm1'].points = [x - arm_x, arm_y, x - arm_x - swing * 0.6, arm_y - S * 0.20]
+            w['arm2'].points = [x + arm_x, arm_y, x + arm_x + swing * 0.6, arm_y - S * 0.20]
         w['rim_line'].points = [
             x + w['dir'] * S * 0.10, shoulder_y - S * 0.05,
             x + w['dir'] * S * 0.12, hip_leg + S * 0.05,
@@ -558,9 +567,10 @@ class RainStreetBackground(Widget):
                 self._set_color(puff['color'], 0.72, 0.76, 0.80, max(0.0, alpha))
 
         # walkers
+        ws = self._walk_scale
         for w in self._walkers:
-            w['x'] += w['dir'] * w['speed'] * dt
-            w['phase'] += dt * w['step']
+            w['x'] += w['dir'] * w['speed'] * ws * dt
+            w['phase'] += dt * w['step'] * ws
             S = w['size']
             if w['dir'] > 0 and w['x'] - S * 0.4 > W + 30:
                 w['x'] = -S * 0.4 - 30
@@ -576,8 +586,8 @@ class RainStreetBackground(Widget):
                 if self._armed_timer <= 0:
                     self._spawn_armed(W, H, random)
             else:
-                armed['x'] += armed['dir'] * armed['speed'] * dt
-                armed['phase'] += dt * armed['step']
+                armed['x'] += armed['dir'] * armed['speed'] * ws * dt
+                armed['phase'] += dt * armed['step'] * ws
                 S = armed['size']
                 off = ((armed['dir'] > 0 and armed['x'] - S * 0.5 > W + 30) or
                        (armed['dir'] < 0 and armed['x'] + S * 0.5 < -30))
