@@ -362,7 +362,7 @@ wheels = [
 
 [[package]]
 name = "redaffair-case-files"
-version = "0.3.80"
+version = "0.3.81"
 source = { editable = "." }
 dependencies = [
     { name = "charset-normalizer" },

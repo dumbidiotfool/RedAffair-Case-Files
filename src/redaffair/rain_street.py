@@ -110,8 +110,10 @@ class RainStreetBackground(Widget):
         }
         with self.canvas:
             w['ink'] = self._c(0.01, 0.02, 0.03, 0.95)
-            w['body'] = Line(points=[0, 0, 0, 0], width=max(2, int(size * 0.19)),
+            w['body'] = Line(points=[0, 0, 0, 0], width=max(2, int(size * 0.17)),
                              cap='round', joint='round')
+            w['neck'] = Line(points=[0, 0, 0, 0], width=max(2, int(size * 0.055)),
+                             cap='round')
             w['skirt'] = Line(points=[0, 0, 0, 0], width=max(2, int(size * 0.16)),
                               cap='round')
             w['head'] = Ellipse(pos=(0, 0), size=(size * 0.15, size * 0.15))
@@ -299,10 +301,10 @@ class RainStreetBackground(Widget):
         self._walkers.sort(key=lambda w: w['base_y'])
 
         # armed passerby (inactive until spawned)
-        d = 0.55
+        d = 0.72
         self._armed = self._make_walker(rng, -300, 1, 26.0,
                                         10.0 + d * max(10.0, horizon - 26.0),
-                                        H * 0.12, 'jacket')
+                                        H * 0.15, 'jacket')
         self._armed['active'] = False
         self._armed['weapon'] = None
         with self.canvas:
@@ -311,7 +313,7 @@ class RainStreetBackground(Widget):
             self._armed['weapon_color2'] = self._c(0.35, 0.35, 0.38, 0.0)
             self._armed['weapon_line2'] = Line(points=[0, 0, 0, 0], width=3.0, cap='round')
         self._hide_weapon_walker(self._armed)
-        self._armed_timer = rng.uniform(8.0, 18.0)
+        self._armed_timer = rng.uniform(3.0, 20.0)
 
         # rain
         drop_count = max(40, min(120, int(W * H / 26000)))
@@ -386,7 +388,7 @@ class RainStreetBackground(Widget):
         w['kind'] = rng.choice(WALKER_KINDS)
         w['dir'] = 1 if rng.random() < 0.5 else -1
         w['x'] = (-w['size'] * 0.5 - 30) if w['dir'] > 0 else (W + w['size'] * 0.5 + 30)
-        w['speed'] = w['size'] * (0.65 + rng.random() * 0.20)
+        w['speed'] = w['size'] * (0.80 + rng.random() * 0.25)
         w['step'] = max(0.6, math.pi * w['speed'] / (2.0 * 0.22 * max(1.0, w['size'])))
         w['phase'] = rng.random() * math.pi * 2
         w['active'] = True
@@ -404,16 +406,17 @@ class RainStreetBackground(Widget):
         kind = w['kind']
         stride = math.sin(w['phase'])
         bob = abs(math.cos(w['phase'])) * S * 0.015
-        hip_ratio = 0.45
-        shoulder_y = base_y + S * 0.86 + bob
-        head_y = base_y + S * 0.96 + bob
+        hip_ratio = 0.42
+        shoulder_y = base_y + S * 0.70 + bob
+        head_y = base_y + S * 0.95 + bob
         hip_y = base_y + S * hip_ratio + bob
         if kind == 'coat':
             hip_y = base_y + S * 0.30 + bob
         w['body'].points = [x, hip_y, x + w['dir'] * S * 0.02, shoulder_y]
-        hd = S * 0.16 if kind not in ('lady_dress', 'lady_skirt') else S * 0.145
+        hd = S * 0.17 if kind not in ('lady_dress', 'lady_skirt') else S * 0.155
         w['head'].pos = (x - hd / 2.0, head_y - hd / 2.0)
         w['head'].size = (hd, hd)
+        w['neck'].points = [x, shoulder_y + S * 0.02, x - w['dir'] * S * 0.01, head_y - hd * 0.35]
 
         if kind in ('lady_dress', 'lady_skirt'):
             # long hair
@@ -598,6 +601,7 @@ class RainStreetBackground(Widget):
             if not armed.get('active'):
                 if self._armed_timer <= 0:
                     self._spawn_armed(W, H, random)
+                    self._armed_timer = random.uniform(3.0, 20.0)
             else:
                 armed['x'] += armed['dir'] * armed['speed'] * ws * dt
                 armed['phase'] += dt * armed['step'] * ws
@@ -608,7 +612,6 @@ class RainStreetBackground(Widget):
                     armed['active'] = False
                     armed['weapon'] = None
                     self._hide_weapon_walker(armed)
-                    self._armed_timer = random.uniform(10.0, 24.0)
                 else:
                     self._draw_walker(armed, t)
                     self._draw_weapon(armed, t)
