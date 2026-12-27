@@ -346,7 +346,7 @@ class SplashScreen(Screen):
         self.spinner_scatter.add_widget(self.spinner_image)
         self.layout.add_widget(self.spinner_scatter)
 
-        self.copyright_label = Label(text='SiliCast Games © 2026',
+        self.copyright_label = Label(text='EyeFall Studios © 2026',
                                      font_name=FONT_PATH if os.path.exists(FONT_PATH) else None,
                                      font_size='11sp', color=(1, 0, 0, 1),
                                      size_hint=(None, None),
@@ -814,7 +814,7 @@ class AboutScreen(Screen):
         from kivy.uix.boxlayout import BoxLayout
         content = BoxLayout(orientation='vertical', padding=10)
         label = Label(
-            text="SiliCast Games is a single-member independent developer project that is seeking to reinvigorate and reintroduce classic styles of games from a bygone era. Everything used in the games is either open-source, common use, or made entirely by hand. At no point is money ever requested for the download, use, or distribution of this game, the files therein, or the identity of the studio. For questions and comments, check the github and linkedin buttons or email me at\n\ncorrespondenceadg@gmail.com",
+            text="EyeFall Studios is a single-member independent developer project that is seeking to reinvigorate and reintroduce classic styles of games from a bygone era. Everything used in the games is either open-source, common use, or made entirely by hand. At no point is money ever requested for the download, use, or distribution of this game, the files therein, or the identity of the studio. For questions and comments, check the github and linkedin buttons or email me at\n\ncorrespondenceadg@gmail.com",
             font_size='18sp',
             color=(1,0,0,1),
             size_hint_y=None,
@@ -826,7 +826,7 @@ class AboutScreen(Screen):
             texture_size=lambda instance, size: setattr(instance, 'height', size[1])
         )
         content.add_widget(label)
-        popup = Popup(title='About SiliCast Games', content=content, size_hint=(0.8, 0.7))
+        popup = Popup(title='About EyeFall Studios', content=content, size_hint=(0.8, 0.7))
         popup.open()
 
     def open_donate(self, instance):

@@ -2,11 +2,15 @@
 
 Opened from the CHEATS menu. Cycles every screen (all Workshop sections plus
 every other screen), overlays the live blocks, lets you drag a block to move
-it and pinch it to scale it, and exports every block's coordinates as text.
-Coordinates are saved to <user_data_dir>/layout.json and applied live.
+it and pinch it to scale it, and copies/exports every block's coordinates as
+text. Coordinates are saved to <user_data_dir>/layout.json and applied live.
+
+All controls are drawn and hit-tested directly in this widget (no child
+buttons), so they work independent of layout passes or touch grabbing.
 """
 
 import math
+import time
 
 from kivy.app import App
 from kivy.clock import Clock
@@ -42,9 +46,11 @@ def _fmt_line(page, block, r):
 
 
 class LayoutEditorOverlay(FloatLayout):
+    BAR_H = 66
+
     def __init__(self, root, **kwargs):
         super().__init__(**kwargs)
-        self.size_hint = (1, 1)
+        self.size_hint = (None, None)
         self.root_widget = root
         self.sm = root.sm
         self.index = 0
@@ -52,37 +58,44 @@ class LayoutEditorOverlay(FloatLayout):
         self._pinch = None
         self._redraw_ev = None
         self._prev_duration = None
+        self._toast = ''
+        self._toast_until = 0.0
+        self._parent_bound = False
 
         self.pages = self._build_pages()
 
         self._draw_group = InstructionGroup()
         self.canvas.add(self._draw_group)
 
-        bar = BoxLayout(size_hint=(1, None), height=54,
-                        pos_hint={'top': 0.965, 'x': 0}, spacing=2, padding=[4, 0, 4, 0])
-        prevb = Button(text='<', font_size='20sp', size_hint_x=None, width=48)
-        prevb.bind(on_press=self._prev)
-        self.page_lbl = Label(text='', font_size='12sp', color=(1, 1, 1, 1))
-        nextb = Button(text='>', font_size='20sp', size_hint_x=None, width=48)
-        nextb.bind(on_press=self._next)
-        copyb = Button(text='COPY', font_size='13sp', size_hint_x=None, width=76,
-                       background_color=(0.0, 0.3, 0.35, 1), color=(1, 1, 1, 1))
-        copyb.bind(on_press=self._copy_coords)
-        expb = Button(text='VIEW', font_size='13sp', size_hint_x=None, width=68,
-                      background_color=(0.35, 0, 0, 1), color=(1, 1, 1, 1))
-        expb.bind(on_press=self._export)
-        rstb = Button(text='RESET', font_size='12sp', size_hint_x=None, width=64)
-        rstb.bind(on_press=self._reset)
-        closeb = Button(text='X', font_size='18sp', size_hint_x=None, width=44)
-        closeb.bind(on_press=self._close)
-        for w in (prevb, self.page_lbl, nextb, copyb, expb, rstb, closeb):
-            bar.add_widget(w)
-        self.add_widget(bar)
+        self._labels = {}
+        for key in ('prev', 'page', 'next', 'copy', 'view', 'reset',
+                    'close', 'hint', 'toast'):
+            lbl = Label(text='', halign='center', valign='middle',
+                        color=(1, 1, 1, 1), font_size='15sp')
+            self.add_widget(lbl)
+            self._labels[key] = lbl
 
-        hint = Label(text='drag block = move   |   pinch block = scale',
-                     font_size='11sp', color=(0.85, 0.85, 0.85, 0.9),
-                     size_hint=(1, None), height=22, pos_hint={'y': 0.005})
-        self.add_widget(hint)
+    # -- geometry ----------------------------------------------------------
+    def on_parent(self, instance, parent):
+        if parent is not None:
+            if not self._parent_bound:
+                self._parent_bound = True
+                parent.bind(size=self._sync_geometry, pos=self._sync_geometry)
+            self._sync_geometry()
+
+    def _sync_geometry(self, *args):
+        p = self.parent
+        if p is not None:
+            self.pos = p.pos
+            self.size = p.size
+
+    def _wh(self):
+        W, H = self.size
+        if W <= 1 or H <= 1:
+            W, H = self.root_widget.size
+        if W <= 1 or H <= 1:
+            W, H = Window.width, Window.height
+        return max(1.0, float(W)), max(1.0, float(H))
 
     # -- pages -------------------------------------------------------------
     def _build_pages(self):
@@ -113,12 +126,6 @@ class LayoutEditorOverlay(FloatLayout):
             return []
         return list(blocks_for(page).items())
 
-    def _wh(self):
-        w, h = self.size
-        if w <= 0 or h <= 0:
-            w, h = Window.width, Window.height
-        return max(1.0, float(w)), max(1.0, float(h))
-
     # -- lifecycle ---------------------------------------------------------
     def open(self):
         app = App.get_running_app()
@@ -131,11 +138,10 @@ class LayoutEditorOverlay(FloatLayout):
             app.layout_edit_mode = True
         if not self.pages:
             self.pages = self._build_pages()
+        self._sync_geometry()
         self._goto(0)
+        self._redraw()
         self._redraw_ev = Clock.schedule_interval(self._redraw, 1 / 30.0)
-
-    def _close(self, *a):
-        self.close()
 
     def close(self):
         app = App.get_running_app()
@@ -176,9 +182,9 @@ class LayoutEditorOverlay(FloatLayout):
                 self.sm.current = page
         except Exception:
             pass
-        self.page_lbl.text = f'{self.index + 1}/{len(self.pages)}  {page}'
         self._active = {}
         self._pinch = None
+        self._redraw()
 
     def _prev(self, *a):
         self._goto(self.index - 1)
@@ -186,27 +192,121 @@ class LayoutEditorOverlay(FloatLayout):
     def _next(self, *a):
         self._goto(self.index + 1)
 
+    # -- controls ----------------------------------------------------------
+    def _page_text(self):
+        page = self._page() or ''
+        return f'{self.index + 1}/{len(self.pages)}  {page}'
+
+    def _controls(self):
+        W, H = self._wh()
+        bh = self.BAR_H
+        y = H - bh - max(20, int(H * 0.045))
+        gap = 4.0
+        x = 6.0
+        fixed = 58 + 58 + 104 + 92 + 92 + 58
+        page_w = max(120.0, W - fixed - gap * 6 - 12.0)
+        rects = {}
+
+        def put(key, text, w, color, font='15sp'):
+            nonlocal x
+            rects[key] = {'text': text, 'rect': (x, y, w, bh),
+                          'color': color, 'font': font}
+            x += w + gap
+
+        put('prev', '<', 58, (0.20, 0.20, 0.20, 1), '20sp')
+        rects['page'] = {'text': self._page_text(), 'rect': (x, y, page_w, bh),
+                         'color': (0.05, 0.05, 0.05, 1),
+                         'font': '13sp' if len(self._page_text()) <= 26 else '11sp'}
+        x += page_w + gap
+        put('next', '>', 58, (0.20, 0.20, 0.20, 1), '20sp')
+        put('copy', 'COPY', 104, (0.06, 0.34, 0.38, 1))
+        put('view', 'VIEW', 92, (0.45, 0.06, 0.06, 1))
+        put('reset', 'RESET', 92, (0.20, 0.20, 0.20, 1))
+        put('close', 'X', 58, (0.35, 0.0, 0.0, 1), '18sp')
+        return rects
+
+    @staticmethod
+    def _in_rect(pos, rect):
+        x, y, w, h = rect
+        return x <= pos[0] <= x + w and y <= pos[1] <= y + h
+
+    def _run_action(self, key):
+        if key == 'prev':
+            self._prev()
+        elif key == 'next':
+            self._next()
+        elif key == 'copy':
+            self._copy_coords()
+        elif key == 'view':
+            self._export()
+        elif key == 'reset':
+            self._reset()
+        elif key == 'close':
+            self.close()
+
     # -- drawing -----------------------------------------------------------
     def _redraw(self, *a):
+        W, H = self._wh()
         g = self._draw_group
         g.clear()
         for bid, blk in self._blocks():
             col = BLOCK_COLORS.get(bid, (0.8, 0.8, 1.0, 1.0))
-            g.add(Color(col[0], col[1], col[2], 0.12))
+            g.add(Color(col[0], col[1], col[2], 0.10))
             g.add(Rectangle(pos=blk.pos, size=blk.size))
             g.add(Color(col[0], col[1], col[2], 0.95))
             g.add(Line(rectangle=(blk.x, blk.y, blk.width, blk.height), width=2))
 
+        for key, c in self._controls().items():
+            x, y, w, h = c['rect']
+            col = c['color']
+            g.add(Color(col[0], col[1], col[2], 0.92))
+            g.add(Rectangle(pos=(x, y), size=(w, h)))
+            g.add(Color(1, 1, 1, 0.35))
+            g.add(Line(rectangle=(x, y, w, h), width=1))
+            lbl = self._labels.get(key)
+            if lbl is not None:
+                lbl.text = c['text']
+                lbl.font_size = c['font']
+                lbl.color = (1, 1, 1, 1)
+                lbl.pos = (x, y)
+                lbl.size = (w, h)
+                lbl.text_size = (w, h)
+
+        hint = self._labels.get('hint')
+        if hint is not None:
+            hint.text = 'drag block = move   |   pinch = scale'
+            hint.font_size = '12sp'
+            hint.color = (1, 1, 1, 0.85)
+            hint.pos = (0, 6)
+            hint.size = (W, 24)
+            hint.text_size = (W, 24)
+
+        toast = self._labels.get('toast')
+        if toast is not None:
+            if self._toast and time.time() < self._toast_until:
+                toast.text = self._toast
+                toast.font_size = '20sp'
+                toast.color = (0.45, 1.0, 0.55, 1)
+                toast.pos = (0, H * 0.5 - 24)
+                toast.size = (W, 48)
+                toast.text_size = (W, 48)
+            else:
+                toast.text = ''
+
     # -- touches -----------------------------------------------------------
     def _hit(self, pos):
-        for bid, blk in reversed(self._blocks()):
+        for _bid, blk in reversed(self._blocks()):
             if blk.collide_point(*pos):
                 return blk
         return None
 
     def on_touch_down(self, touch):
-        if super().on_touch_down(touch):
-            return True
+        for key, c in self._controls().items():
+            if key == 'page':
+                continue
+            if self._in_rect(touch.pos, c['rect']):
+                self._run_action(key)
+                return True
         blk = self._hit(touch.pos)
         if blk is None:
             return True
@@ -235,7 +335,7 @@ class LayoutEditorOverlay(FloatLayout):
     def on_touch_move(self, touch):
         blk = touch.ud.get('lb')
         if blk is None:
-            return super().on_touch_move(touch)
+            return True
         W, H = self._wh()
         p = self._pinch
         if p is not None and p['blk'] is blk and touch in p['touches']:
@@ -266,7 +366,7 @@ class LayoutEditorOverlay(FloatLayout):
     def on_touch_up(self, touch):
         blk = touch.ud.get('lb')
         if blk is None:
-            return super().on_touch_up(touch)
+            return True
         try:
             touch.ungrab(self)
         except Exception:
@@ -296,6 +396,28 @@ class LayoutEditorOverlay(FloatLayout):
         else:
             reset_page(page)
         save_layout()
+        self._show_toast('RESET ' + page)
+        self._redraw()
+
+    def _show_toast(self, msg, secs=1.6):
+        self._toast = msg
+        self._toast_until = time.time() + secs
+        self._redraw()
+
+    def _coords_text(self):
+        save_layout()
+        return '\n'.join(self._export_lines())
+
+    def _copy_coords(self, *a):
+        txt = self._coords_text()
+        ok = False
+        try:
+            if Clipboard is not None:
+                Clipboard.copy(txt)
+                ok = True
+        except Exception:
+            ok = False
+        self._show_toast('COPIED' if ok else 'CLIPBOARD FAILED')
 
     def _export_lines(self):
         W, H = self._wh()
@@ -310,17 +432,14 @@ class LayoutEditorOverlay(FloatLayout):
             if rail_blk is not None:
                 r = get_rect('workshop', 'rail', rail_blk.default)
                 lines.append(_fmt_line('workshop', 'rail', r))
-            sec_blk = None
             sections = [k for k, _ in getattr(ws, 'SECTIONS', [])] or WORKSHOP_SECTIONS
             for key in sections:
                 page = 'workshop.' + key
                 blk = blocks_for(page).get('section')
                 if blk is None:
                     continue
-                sec_blk = blk
                 r = get_rect(page, 'section', blk.default)
                 lines.append(_fmt_line(page, 'section', r))
-            _ = sec_blk
         for name in self.sm.screen_names:
             if name in ('workshop', 'layoutdebug'):
                 continue
@@ -335,26 +454,8 @@ class LayoutEditorOverlay(FloatLayout):
                 lines.append(_fmt_line(name, bid, r))
         return lines
 
-    def _coords_text(self):
-        save_layout()
-        return '\n'.join(self._export_lines())
-
-    def _copy_coords(self, instance=None):
-        txt = self._coords_text()
-        copied = False
-        if Clipboard is not None:
-            try:
-                Clipboard.copy(txt)
-                copied = True
-            except Exception:
-                pass
-        if instance is not None:
-            instance.text = 'COPIED' if copied else 'NO CLIP'
-            Clock.schedule_once(lambda dt: setattr(instance, 'text', 'COPY'), 1.4)
-
     def _export(self, *a):
         txt = self._coords_text()
-
         content = BoxLayout(orientation='vertical', padding=8, spacing=8)
         ti = TextInput(text=txt, multiline=True, readonly=True, font_size='11sp')
         content.add_widget(ti)

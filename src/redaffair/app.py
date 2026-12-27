@@ -411,6 +411,7 @@ class SplashScreen(Screen):
             self.bg_image = Image(source=asset_path('assets/splash_bg.png'),
                                   allow_stretch=True, keep_ratio=False,
                                   size_hint=(1, 1), pos_hint={'x': 0, 'y': 0})
+            self.bg_image.opacity = 0
             self.layout.add_widget(self.bg_image)
 
         self.title_box = RelativeLayout(size_hint=(None, None),
@@ -453,19 +454,22 @@ class SplashScreen(Screen):
         self.spinner_image = Image(source=asset_path('assets/spinner.png'),
                                    size=(64, 64), size_hint=(None, None))
         self.spinner_scatter.add_widget(self.spinner_image)
+        self.spinner_scatter.opacity = 0
         self.layout.add_widget(self.spinner_scatter)
 
-        self.copyright_label = Label(text='SiliCast Games (c) 2026',
+        self.copyright_label = Label(text='EyeFall Studios (c) 2026',
                                      font_name=asset_path('fonts/myscars_ot.otf'),
                                      font_size='11sp', color=(1, 0, 0, 1),
                                      size_hint=(None, None),
                                      pos_hint={'center_x': 0.5, 'y': 0.04})
         self.copyright_label.bind(texture_size=lambda instance, size: setattr(instance, 'size', size))
+        self.copyright_label.opacity = 0
         self.layout.add_widget(self.copyright_label)
 
         self.add_widget(self.layout)
         self.spin_event = None
         self.fade_out_event = None
+        self._revealed = False
 
     def _update_bg_rect(self, instance, value):
         self.bg_rect.size = instance.size
@@ -487,26 +491,38 @@ class SplashScreen(Screen):
         lh = self.layout.height or Window.height
         self.title_box.pos = ((lw - w) / 2.0, (lh - h) / 2.0)
 
-    def _reveal_title(self, *args):
-        if self.title_box.opacity >= 1:
+    def _reveal_all(self, *args):
+        if self._revealed:
             return
-        if (self.layout.width or 0) <= 1 or (self.layout.height or 0) <= 1:
-            Clock.schedule_once(self._reveal_title, 0.02)
+        lw, lh = self.layout.width or 0, self.layout.height or 0
+        sw, sh = self.width or 0, self.height or 0
+        if (lw <= 1 or lh <= 1 or sw <= 1 or
+                abs(lw - sw) > 2 or abs(lh - sh) > 2):
+            Clock.schedule_once(self._reveal_all, 0.03)
             return
+        try:
+            self.layout.do_layout()
+        except Exception:
+            pass
         self._keep_title_centered()
         self.title_box.opacity = 1
+        self.spinner_scatter.opacity = 1
+        self.copyright_label.opacity = 1
+        if hasattr(self, 'bg_image'):
+            self.bg_image.opacity = 1
+        self._revealed = True
 
     def on_pre_enter(self):
-        Clock.schedule_once(self._reveal_title, 0)
+        self._revealed = False
 
     def on_enter(self):
+        self.layout.opacity = 1
         if _layout_editing():
-            self.layout.opacity = 1
-            self._reveal_title()
+            Clock.schedule_once(self._reveal_all, 0)
             return
         self.spin_event = Clock.schedule_interval(self._rotate_spinner, 1 / 60.0)
         self.fade_out_event = Clock.schedule_once(self.start_fade_out, 10)
-        self._reveal_title()
+        Clock.schedule_once(self._reveal_all, 0)
 
     def _rotate_spinner(self, dt):
         self.spinner_scatter.rotation += 3
@@ -966,7 +982,7 @@ class AboutScreen(Screen):
         from kivy.uix.boxlayout import BoxLayout
         content = BoxLayout(orientation='vertical', padding=10)
         label = Label(
-            text="SiliCast Games is a single-member independent developer project that is seeking to reinvigorate and reintroduce classic styles of games from a bygone era. Everything used in the games is either open-source, common use, or made entirely by hand. At no point is money ever requested for the download, use, or distribution of this game, the files therein, or the identity of the studio. For questions and comments, check the github and linkedin buttons or email me at\n\ncorrespondenceadg@gmail.com",
+            text="EyeFall Studios is a single-member independent developer project that is seeking to reinvigorate and reintroduce classic styles of games from a bygone era. Everything used in the games is either open-source, common use, or made entirely by hand. At no point is money ever requested for the download, use, or distribution of this game, the files therein, or the identity of the studio. For questions and comments, check the github and linkedin buttons or email me at\n\ncorrespondenceadg@gmail.com",
             font_size='18sp',
             color=(1,0,0,1),
             size_hint_y=None,
@@ -978,7 +994,7 @@ class AboutScreen(Screen):
             texture_size=lambda instance, size: setattr(instance, 'height', size[1])
         )
         content.add_widget(label)
-        popup = Popup(title='About SiliCast Games', content=content, size_hint=(0.8, 0.7))
+        popup = Popup(title='About EyeFall Studios', content=content, size_hint=(0.8, 0.7))
         popup.open()
 
     def open_donate(self, instance):
@@ -1802,7 +1818,7 @@ class ProductionCardScreen(Screen):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.played = False
-        self.layout = BoxLayout(orientation='vertical', padding=40, spacing=20)
+        self.layout = BoxLayout(orientation='vertical', padding=[20, 20, 20, 14], spacing=6)
         # keep the card hidden until it is laid out and fades in (stops the
         # first-frame text flash in the bottom-left corner)
         self.layout.opacity = 0
@@ -1811,16 +1827,19 @@ class ProductionCardScreen(Screen):
             self.bg_rect = Rectangle(size=self.layout.size, pos=self.layout.pos)
         self.layout.bind(size=self._update_bg, pos=self._update_bg)
 
-        self.title = Label(text='SiliCast\nGames', font_name=FONT_PATH_LOGO, font_size='46sp', color=(1, 1, 1, 1), halign='center', valign='middle')
-        self.title.bind(size=lambda inst, size: setattr(inst, 'text_size', (size[0], None)))
-        self.layout.add_widget(self.title)
+        card = asset_path('assets/eyefall_production.png')
+        self.card = Image(source=card, allow_stretch=True, keep_ratio=True,
+                          size_hint=(1, 1))
+        self.layout.add_widget(self.card)
 
-        catgirl = asset_path('fonts/catgirl_system.ttf')
-        self.glyph = Label(text='n', font_name=catgirl if os.path.exists(catgirl) else 'Roboto', font_size='96sp', color=(1, 1, 1, 1), halign='center')
-        self.layout.add_widget(self.glyph)
-
-        rights = asset_path('fonts/mybleedingscars_tt.ttf')
-        self.rights = Label(text='All Rights Reserved 2026', font_name=rights if os.path.exists(rights) else 'Roboto', font_size='16sp', color=(1, 1, 1, 1), halign='center', valign='bottom')
+        rights_font = asset_path('fonts/mybleedingscars_tt.ttf')
+        self.rights = Label(
+            text='EyeFall Studios \u00ae  \u00b7  All Rights Reserved 2026',
+            font_name=rights_font if os.path.exists(rights_font) else 'Roboto',
+            font_size='15sp', color=(1, 1, 1, 1),
+            halign='center', valign='middle',
+            size_hint=(1, None), height=34)
+        self.rights.bind(size=lambda inst, size: setattr(inst, 'text_size', (size[0], size[1])))
         self.layout.add_widget(self.rights)
 
         self.add_widget(self.layout)
@@ -1836,6 +1855,10 @@ class ProductionCardScreen(Screen):
         self.layout.opacity = 0
         dest = 'splash' if not self.played else 'cheats'
         self.played = True
+        Clock.schedule_once(lambda dt: self._fade_in(dest), 0)
+
+    def _fade_in(self, dest):
+        self.layout.opacity = 0
         fade_in = Animation(opacity=1, duration=1.0)
         fade_in.bind(on_complete=lambda *a: Clock.schedule_once(lambda dt: self._hold(dest), 4))
         fade_in.start(self.layout)
