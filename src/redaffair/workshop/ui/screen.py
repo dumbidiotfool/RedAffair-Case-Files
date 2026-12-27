@@ -41,6 +41,20 @@ POOL_ENTRIES = sorted(((k, v) for k, v in POOL.items()), key=lambda kv: kv[1].ge
 
 
 class WorkshopScreen(Screen):
+    EXTRA_BLOCKS = {
+        'home': [('info', (0.02, 0.28, 0.94, 0.55)),
+                 ('verify_save', (0.02, 0.02, 0.55, 0.22))],
+        'evidence': [('header', (0.02, 0.76, 0.30, 0.10))],
+        'coercion': [('header', (0.02, 0.76, 0.30, 0.10))],
+        'dialogue': [('header', (0.02, 0.76, 0.30, 0.10))],
+        'events': [('header', (0.02, 0.76, 0.30, 0.10))],
+        'verify': [('actions', (0.08, 0.02, 0.84, 0.20))],
+        'import': [('actions', (0.02, 0.02, 0.94, 0.34))],
+        'notepad': [('notepad_title', (0.05, 0.76, 0.90, 0.10)),
+                    ('clues', (0.05, 0.42, 0.90, 0.32)),
+                    ('evidence', (0.05, 0.02, 0.90, 0.38))],
+    }
+
     SECTIONS = [
         ('home', 'HOME'),
         ('cast', 'CAST'),
@@ -64,7 +78,7 @@ class WorkshopScreen(Screen):
 
         root = FloatLayout(size_hint=(1, 1))
         with root.canvas.before:
-            Color(0, 0, 0, 1)
+            Color(0, 0, 0, 0.68)
             self.bg_rect = Rectangle(size=root.size, pos=root.pos)
         root.bind(size=self._update_bg, pos=self._update_bg)
 
@@ -72,7 +86,7 @@ class WorkshopScreen(Screen):
                          padding=[12, 18], spacing=4)
         self.rail = rail
         with rail.canvas.before:
-            Color(0.04, 0.04, 0.04, 1)
+            Color(0.04, 0.04, 0.04, 0.86)
             self.rail_bg = Rectangle(size=rail.size, pos=rail.pos)
         rail.bind(size=self._update_rail_bg, pos=self._update_rail_bg)
 
@@ -108,6 +122,9 @@ class WorkshopScreen(Screen):
         host = FloatLayout(size_hint=(1, 1))
         host.add_widget(self.rail_block)
         host.add_widget(self.section_block)
+        self.block_layer = FloatLayout(size_hint=(1, 1))
+        host.add_widget(self.block_layer)
+        self._extra_blocks = []
         root.add_widget(host)
         self.add_widget(root)
 
@@ -178,16 +195,60 @@ class WorkshopScreen(Screen):
         if self.auto_save_enabled:
             self._save_draft()
 
+    def _extra_default(self, section, bid):
+        frac = None
+        for k, f in self.EXTRA_BLOCKS.get(section, []):
+            if k == bid:
+                frac = f
+                break
+        if frac is None:
+            return None
+        sr = self.section_block.default
+        rx, ry, rw, rh = frac
+        return {'x': sr['x'] + rx * sr['w'],
+                'y': sr['y'] + ry * sr['h'],
+                'w': max(0.03, rw * sr['w']),
+                'h': max(0.03, rh * sr['h']),
+                's': 1.0}
+
+    def extra_blocks_export(self):
+        out = []
+        for key, specs in self.EXTRA_BLOCKS.items():
+            page = 'workshop.' + key
+            for bid, _frac in specs:
+                out.append((page, bid, self._extra_default(key, bid)))
+        return out
+
+    def _clear_extra_blocks(self):
+        for blk in getattr(self, '_extra_blocks', []):
+            try:
+                self.block_layer.remove_widget(blk)
+            except Exception:
+                pass
+        self._extra_blocks = []
+
     def _show_section(self, key):
         if self.auto_save_enabled:
             self._save_draft()
         self.current_section = key
+        self._clear_extra_blocks()
         self.content.clear_widgets()
-        self.content.add_widget(self._build_panel(key))
+        panel = self._build_panel(key)
+        self.content.add_widget(panel)
         block = getattr(self, 'section_block', None)
         if block is not None:
             block.set_page('workshop.' + key)
             block.refresh_bases()
+        page = 'workshop.' + key
+        for bid, widget in getattr(panel, 'layout_blocks', []):
+            default = self._extra_default(key, bid)
+            if default is None:
+                continue
+            extra = LayoutBlock(page, bid, default)
+            extra.set_content(widget)
+            self.block_layer.add_widget(extra)
+            register(page, bid, extra)
+            self._extra_blocks.append(extra)
 
     def _build_panel(self, key):
         if key == 'home':
@@ -235,22 +296,28 @@ class HomePanel(BoxLayout):
         label = Label(text=info, font_name=_font(), font_size='18sp', color=(0.95, 0.93, 0.86, 1),
                       halign='left', valign='top')
         label.bind(size=lambda inst, size: setattr(inst, 'text_size', (size[0], None)))
-        self.add_widget(label)
+        self.info_label = label
 
         self.verify_label = Label(text='', font_name=_font(), font_size='14sp', color=(1, 0.8, 0, 1),
-                                  size_hint_y=None, height=30)
-        self.add_widget(self.verify_label)
+                                  size_hint_y=None, height=34, halign='left', valign='middle')
+        self.verify_label.bind(size=lambda inst, size: setattr(inst, 'text_size', (size[0], size[1])))
         self._update_verify()
 
         self.status_label = Label(text='', font_name=_font(), font_size='13sp', color=(0.7, 0.7, 0.7, 1),
-                                  size_hint_y=None, height=30)
-        self.add_widget(self.status_label)
+                                  size_hint_y=None, height=34, halign='left', valign='middle')
+        self.status_label.bind(size=lambda inst, size: setattr(inst, 'text_size', (size[0], size[1])))
 
         save_btn = Button(text='SAVE DRAFT', font_name=_font(), font_size='16sp',
                           background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1),
-                          size_hint_y=None, height=56)
+                          size_hint_y=None, height=60)
         save_btn.bind(on_press=self._save_draft)
-        self.add_widget(save_btn)
+
+        actions = BoxLayout(orientation='vertical', spacing=8)
+        actions.add_widget(self.verify_label)
+        actions.add_widget(self.status_label)
+        actions.add_widget(save_btn)
+
+        self.layout_blocks = [('info', label), ('verify_save', actions)]
 
     def _update_verify(self):
         gates = verify_gates(self.case)
@@ -513,13 +580,16 @@ class EvidenceEditorPanel(BoxLayout):
         self._suspect_names = list(dict.fromkeys([s.name for s in case.suspects.values()] + ['Unknown']))
 
         left = BoxLayout(orientation='vertical', size_hint_x=0.34, spacing=6)
-        header = BoxLayout(orientation='horizontal', size_hint_y=None, height=48)
-        header.add_widget(Label(text='EVIDENCE', font_name=_font(), font_size='18sp', color=(1, 0, 0, 1)))
-        add_btn = Button(text='[+]', font_name=_font(), font_size='16sp', size_hint_x=None, width=60,
+        header = BoxLayout(orientation='horizontal', size_hint_y=None, height=60)
+        hdr_lbl = Label(text='EVIDENCE', font_name=_font(), font_size='19sp', color=(1, 0, 0, 1),
+                        halign='left', valign='middle')
+        hdr_lbl.bind(size=lambda inst, size: setattr(inst, 'text_size', (size[0], size[1])))
+        header.add_widget(hdr_lbl)
+        add_btn = Button(text='[+]', font_name=_font(), font_size='18sp', size_hint_x=None, width=64,
                          background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1))
         add_btn.bind(on_press=self._add_item)
         header.add_widget(add_btn)
-        left.add_widget(header)
+        self.layout_blocks = [('header', header)]
 
         self.list_box = BoxLayout(orientation='vertical', spacing=2, size_hint_y=None)
         self.list_box.bind(minimum_height=self.list_box.setter('height'))
@@ -709,13 +779,16 @@ class CoercionEditorPanel(BoxLayout):
         self.selected_idx = 0 if case.coercion_rules else None
 
         left = BoxLayout(orientation='vertical', size_hint_x=0.34, spacing=6)
-        header = BoxLayout(orientation='horizontal', size_hint_y=None, height=48)
-        header.add_widget(Label(text='COERCION', font_name=_font(), font_size='18sp', color=(1, 0, 0, 1)))
-        add_btn = Button(text='[+]', font_name=_font(), font_size='16sp', size_hint_x=None, width=60,
+        header = BoxLayout(orientation='horizontal', size_hint_y=None, height=60)
+        hdr_lbl = Label(text='COERCION', font_name=_font(), font_size='19sp', color=(1, 0, 0, 1),
+                        halign='left', valign='middle')
+        hdr_lbl.bind(size=lambda inst, size: setattr(inst, 'text_size', (size[0], size[1])))
+        header.add_widget(hdr_lbl)
+        add_btn = Button(text='[+]', font_name=_font(), font_size='18sp', size_hint_x=None, width=64,
                          background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1))
         add_btn.bind(on_press=self._add_rule)
         header.add_widget(add_btn)
-        left.add_widget(header)
+        self.layout_blocks = [('header', header)]
 
         self.list_box = BoxLayout(orientation='vertical', spacing=2, size_hint_y=None)
         self.list_box.bind(minimum_height=self.list_box.setter('height'))
@@ -808,13 +881,16 @@ class DialogueEditorPanel(BoxLayout):
         self.selected_id = case.dialogue_nodes[0].node_id if case.dialogue_nodes else None
 
         left = BoxLayout(orientation='vertical', size_hint_x=0.34, spacing=6)
-        header = BoxLayout(orientation='horizontal', size_hint_y=None, height=48)
-        header.add_widget(Label(text='DIALOGUE', font_name=_font(), font_size='18sp', color=(1, 0, 0, 1)))
-        add_btn = Button(text='[+]', font_name=_font(), font_size='16sp', size_hint_x=None, width=60,
+        header = BoxLayout(orientation='horizontal', size_hint_y=None, height=60)
+        hdr_lbl = Label(text='DIALOGUE', font_name=_font(), font_size='19sp', color=(1, 0, 0, 1),
+                        halign='left', valign='middle')
+        hdr_lbl.bind(size=lambda inst, size: setattr(inst, 'text_size', (size[0], size[1])))
+        header.add_widget(hdr_lbl)
+        add_btn = Button(text='[+]', font_name=_font(), font_size='18sp', size_hint_x=None, width=64,
                          background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1))
         add_btn.bind(on_press=self._add_node)
         header.add_widget(add_btn)
-        left.add_widget(header)
+        self.layout_blocks = [('header', header)]
 
         self.list_box = BoxLayout(orientation='vertical', spacing=2, size_hint_y=None)
         self.list_box.bind(minimum_height=self.list_box.setter('height'))
@@ -911,13 +987,16 @@ class EventsEditorPanel(BoxLayout):
         self.selected_id = case.special_events[0].event_id if case.special_events else None
 
         left = BoxLayout(orientation='vertical', size_hint_x=0.34, spacing=6)
-        header = BoxLayout(orientation='horizontal', size_hint_y=None, height=48)
-        header.add_widget(Label(text='EVENTS', font_name=_font(), font_size='18sp', color=(1, 0, 0, 1)))
-        add_btn = Button(text='[+]', font_name=_font(), font_size='16sp', size_hint_x=None, width=60,
+        header = BoxLayout(orientation='horizontal', size_hint_y=None, height=60)
+        hdr_lbl = Label(text='EVENTS', font_name=_font(), font_size='19sp', color=(1, 0, 0, 1),
+                        halign='left', valign='middle')
+        hdr_lbl.bind(size=lambda inst, size: setattr(inst, 'text_size', (size[0], size[1])))
+        header.add_widget(hdr_lbl)
+        add_btn = Button(text='[+]', font_name=_font(), font_size='18sp', size_hint_x=None, width=64,
                          background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1))
         add_btn.bind(on_press=self._add_event)
         header.add_widget(add_btn)
-        left.add_widget(header)
+        self.layout_blocks = [('header', header)]
 
         self.list_box = BoxLayout(orientation='vertical', spacing=2, size_hint_y=None)
         self.list_box.bind(minimum_height=self.list_box.setter('height'))
@@ -1075,10 +1154,13 @@ class ImportPanel(BoxLayout):
                               background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1), size_hint_y=None, height=56)
         validate_btn.bind(on_press=self._validate)
 
+        actions = BoxLayout(orientation='vertical', spacing=10)
+        actions.add_widget(validate_btn)
+        actions.add_widget(self.result_label)
+        self.layout_blocks = [('actions', actions)]
+
         self.add_widget(Label(text='PASTE JSON', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
         self.add_widget(self.json_input)
-        self.add_widget(validate_btn)
-        self.add_widget(self.result_label)
 
     def _validate(self, instance):
         raw = self.json_input.text.strip()
@@ -1095,42 +1177,54 @@ class NotepadPanel(BoxLayout):
     def __init__(self, case, **kwargs):
         super().__init__(orientation='vertical', spacing=8, padding=[16, 0, 16, 16], **kwargs)
         self.case = case
-        scroll = ScrollView(size_hint=(1, 1), do_scroll_x=False)
-        self.add_widget(scroll)
-        box = BoxLayout(orientation='vertical', spacing=6, size_hint_y=None, padding=[8, 8, 8, 8])
-        box.bind(minimum_height=box.setter('height'))
-        scroll.add_widget(box)
 
-        def center(text, color, fs='16sp', height=30):
-            lbl = Label(text=text, font_name=_font(), font_size=fs, color=color, halign='center', valign='middle', size_hint_y=None, height=height)
-            lbl.bind(size=lambda inst, s: setattr(inst, 'text_size', (s[0], None)))
+        def center(text, color, fs='16sp', height=30, halign='center'):
+            lbl = Label(text=text, font_name=_font(), font_size=fs, color=color,
+                        halign=halign, valign='middle', size_hint_y=None, height=height)
+            lbl.bind(size=lambda inst, s: setattr(inst, 'text_size', (s[0], s[1])))
             return lbl
 
-        box.add_widget(center('NOTEPAD', (1, 0, 0, 1), '20sp', 44))
-        box.add_widget(center('CLUES', (1, 0, 0, 1), '16sp', 30))
+        notepad_title = center('NOTEPAD', (1, 0, 0, 1), '20sp', 46)
+
+        clues_box = BoxLayout(orientation='vertical', spacing=7, size_hint_y=None, padding=[6, 4, 6, 4])
+        clues_box.bind(minimum_height=clues_box.setter('height'))
+        clues_box.add_widget(center('CLUES', (1, 0, 0, 1), '16sp', 34))
         clue_count = 0
         for item in case.items.values():
             if item.item_type == 'clue':
-                box.add_widget(center(f"- {item.display_name}", (0.95, 0.93, 0.86, 1), '14sp', 28))
+                clues_box.add_widget(center(f"- {item.display_name}", (0.95, 0.93, 0.86, 1), '14sp', 32))
                 clue_count += 1
         if clue_count == 0:
-            box.add_widget(center('No clues.', (0.5, 0.5, 0.5, 1), '14sp', 28))
+            clues_box.add_widget(center('No clues.', (0.5, 0.5, 0.5, 1), '14sp', 32))
+        clues_scroll = ScrollView(size_hint=(1, 1), do_scroll_x=False)
+        clues_scroll.add_widget(clues_box)
 
-        box.add_widget(center('EVIDENCE', (1, 0, 0, 1), '16sp', 30))
+        evidence_box = BoxLayout(orientation='vertical', spacing=7, size_hint_y=None, padding=[6, 4, 6, 4])
+        evidence_box.bind(minimum_height=evidence_box.setter('height'))
+        evidence_box.add_widget(center('EVIDENCE', (1, 0, 0, 1), '16sp', 34))
         for suspect in case.suspects.values():
-            box.add_widget(center(suspect.name, (1, 0, 0, 1), '15sp', 28))
+            evidence_box.add_widget(center(suspect.name, (1, 0, 0, 1), '15sp', 32))
             ev_count = 0
             for item in case.items.values():
                 if item.item_type != 'evidence':
                     continue
                 if suspect.name in item.implicates:
-                    box.add_widget(center(f"  - {item.display_name} [IMPLICATES]", (0.95, 0.93, 0.86, 1), '14sp', 28))
+                    evidence_box.add_widget(center(f"  - {item.display_name} [IMPLICATES]", (0.95, 0.93, 0.86, 1), '14sp', 32))
                     ev_count += 1
                 elif suspect.name in item.exonerates:
-                    box.add_widget(center(f"  - {item.display_name} [EXONERATES]", (0.95, 0.93, 0.86, 1), '14sp', 28))
+                    evidence_box.add_widget(center(f"  - {item.display_name} [EXONERATES]", (0.95, 0.93, 0.86, 1), '14sp', 32))
                     ev_count += 1
             if ev_count == 0:
-                box.add_widget(center('  (no evidence)', (0.5, 0.5, 0.5, 1), '14sp', 28))
+                evidence_box.add_widget(center('  (no evidence)', (0.5, 0.5, 0.5, 1), '14sp', 32))
+        evidence_scroll = ScrollView(size_hint=(1, 1), do_scroll_x=False)
+        evidence_scroll.add_widget(evidence_box)
+
+        self.layout_blocks = [
+            ('notepad_title', notepad_title),
+            ('clues', clues_scroll),
+            ('evidence', evidence_scroll),
+        ]
+
 
 class VerifyPanel(BoxLayout):
     def __init__(self, case, **kwargs):
@@ -1143,15 +1237,18 @@ class VerifyPanel(BoxLayout):
         self.add_widget(scroll)
 
         run_btn = Button(text='RUN VERIFICATION', font_name=_font(), font_size='16sp',
-                         background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1), size_hint_y=None, height=56)
+                         background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1), size_hint_y=None, height=58)
         run_btn.bind(on_press=self._run)
-        self.add_widget(run_btn)
 
         self.promote_btn = Button(text='SAVE VERIFIED', font_name=_font(), font_size='16sp',
                                   background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1),
-                                  disabled=True, size_hint_y=None, height=56)
+                                  disabled=True, size_hint_y=None, height=58)
         self.promote_btn.bind(on_press=self._save_verified)
-        self.add_widget(self.promote_btn)
+
+        actions = BoxLayout(orientation='vertical', spacing=10)
+        actions.add_widget(run_btn)
+        actions.add_widget(self.promote_btn)
+        self.layout_blocks = [('actions', actions)]
 
         self._run()
 

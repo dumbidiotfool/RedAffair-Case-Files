@@ -146,6 +146,7 @@ except Exception:
     LayoutEditorOverlay = None
 
 from .layout import LayoutBlock, load_layout, register as register_layout_block
+from .rain_street import RainStreetBackground
 
 try:
     from .case.registry import CASE_SELECT_ENTRIES
@@ -762,7 +763,7 @@ class CaseSelectScreen(Screen):
         super().__init__(**kwargs)
         layout = BoxLayout(orientation='vertical', padding=[50, 90 + _top_gap(), 50, 50], spacing=20)
         with self.canvas.before:
-            Color(0, 0, 0, 1)
+            Color(0, 0, 0, 0.68)
             self.bg_rect = Rectangle(size=self.size, pos=self.pos)
         self.bind(size=self._update_bg, pos=self._update_bg)
 
@@ -836,7 +837,7 @@ class MenuScreen(Screen):
         super().__init__(**kwargs)
         layout = BoxLayout(orientation='vertical', padding=[50, 90 + _top_gap(), 50, 50], spacing=20)
         with self.canvas.before:
-            Color(0, 0, 0, 1)
+            Color(0, 0, 0, 0.68)
             self.bg_rect = Rectangle(size=self.size, pos=self.pos)
         self.bind(size=self._update_bg, pos=self._update_bg)
 
@@ -928,7 +929,7 @@ class AboutScreen(Screen):
         super().__init__(**kwargs)
         layout = BoxLayout(orientation='vertical', padding=[50, 90 + _top_gap(), 50, 50], spacing=20)
         with self.canvas.before:
-            Color(0, 0, 0, 1)
+            Color(0, 0, 0, 0.68)
             self.bg_rect = Rectangle(size=self.size, pos=self.pos)
         self.bind(size=self._update_bg, pos=self._update_bg)
 
@@ -1013,7 +1014,7 @@ class DonateScreen(Screen):
         super().__init__(**kwargs)
         layout = BoxLayout(orientation='vertical', padding=[50, 90 + _top_gap(), 50, 50], spacing=30)
         with self.canvas.before:
-            Color(0, 0, 0, 1)
+            Color(0, 0, 0, 0.68)
             self.bg_rect = Rectangle(size=self.size, pos=self.pos)
         self.bind(size=self._update_bg, pos=self._update_bg)
 
@@ -1083,7 +1084,7 @@ class SettingsScreen(Screen):
         self.layout.bind(minimum_height=self.layout.setter('height'))
 
         with self.canvas.before:
-            Color(0, 0, 0, 1)
+            Color(0, 0, 0, 0.68)
             self.bg_rect = Rectangle(size=self.size, pos=self.pos)
         self.bind(size=self._update_bg, pos=self._update_bg)
 
@@ -1357,7 +1358,7 @@ class PaletteScreen(Screen):
         self.layout.bind(minimum_height=self.layout.setter('height'))
 
         with self.canvas.before:
-            Color(0, 0, 0, 1)
+            Color(0, 0, 0, 0.68)
             self.bg_rect = Rectangle(size=self.size, pos=self.pos)
         self.bind(size=self._update_bg, pos=self._update_bg)
 
@@ -1535,7 +1536,7 @@ class CheatsScreen(Screen):
         super().__init__(**kwargs)
         layout = BoxLayout(orientation='vertical', padding=[50, 90 + _top_gap(), 50, 50], spacing=30)
         with self.canvas.before:
-            Color(0, 0, 0, 1)
+            Color(0, 0, 0, 0.68)
             self.bg_rect = Rectangle(size=self.size, pos=self.pos)
         self.bind(size=self._update_bg, pos=self._update_bg)
 
@@ -1627,7 +1628,7 @@ class SoundTestScreen(Screen):
         super().__init__(**kwargs)
         self.layout = BoxLayout(orientation='vertical', padding=[20, 20 + _top_gap(), 20, 20], spacing=20)
         with self.canvas.before:
-            Color(0,0,0,1)
+            Color(0, 0, 0, 0.68)
             self.bg_rect = Rectangle(size=self.size, pos=self.pos)
         self.bind(size=self._update_bg, pos=self._update_bg)
 
@@ -1723,57 +1724,82 @@ class SoundTestScreen(Screen):
 class FontPreviewScreen(Screen):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        self.scroll = ScrollView(size_hint=(1, 1), do_scroll_x=False)
-        self.layout = BoxLayout(orientation='vertical', padding=[20, 80 + _top_gap(), 20, 20], spacing=10, size_hint_y=None)
+        self.scroll = ScrollView(size_hint=(1, 1), do_scroll_x=False, do_scroll_y=True)
+        self.layout = BoxLayout(orientation='vertical',
+                                padding=[24, 80 + _top_gap(), 24, 24],
+                                spacing=14, size_hint_y=None)
         self.layout.bind(minimum_height=self.layout.setter('height'))
         with self.canvas.before:
-            Color(0, 0, 0, 1)
+            Color(0, 0, 0, 0.68)
             self.bg_rect = Rectangle(size=self.size, pos=self.pos)
         self.bind(size=self._update_bg, pos=self._update_bg)
 
-        title = Label(text='FONT PREVIEW', font_name=FONT_PATH_LOGO, font_size='24sp', color=(1, 0, 0, 1), size_hint_y=None, height=48)
+        def text_label(text, color=(1, 0, 0, 1), size='14sp', height=28, align='left'):
+            lbl = Label(text=text, font_name=FONT_PATH, font_size=size, color=color,
+                        halign=align, valign='middle', size_hint_y=None, height=height,
+                        text_size=(Window.width, height))
+            lbl.bind(size=lambda inst, s: setattr(inst, 'text_size', (s[0], s[1])))
+            return lbl
+
+        title = Label(text='FONT PREVIEW', font_name=FONT_PATH_LOGO, font_size='26sp',
+                      color=(1, 0, 0, 1), halign='left', valign='middle',
+                      size_hint_y=None, height=58)
+        title.bind(size=lambda inst, s: setattr(inst, 'text_size', (s[0], s[1])))
         self.layout.add_widget(title)
-        self.selector = Spinner(text='Veteran Typewriter', values=[label for label, _ in PREVIEW_FONTS], font_size='16sp', size_hint_y=None, height=56)
+
+        self.selector = Spinner(text='Veteran Typewriter',
+                                values=[label for label, _ in PREVIEW_FONTS],
+                                font_size='17sp', size_hint=(1, None), height=60)
         self.selector.bind(text=self._on_font)
         self.layout.add_widget(self.selector)
 
-        self.layout.add_widget(Label(text='SIZE', font_name=FONT_PATH, font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=22))
-        self.size_slider = Slider(min=8, max=72, value=24, size_hint_y=None, height=48)
+        self.layout.add_widget(text_label('SIZE'))
+        self.size_slider = Slider(min=8, max=72, value=24, size_hint=(1, None), height=48)
         self.size_slider.bind(value=self._on_size)
         self.layout.add_widget(self.size_slider)
-        self.size_label = Label(text='24sp', font_name=FONT_PATH, font_size='14sp', color=(1, 1, 1, 1), size_hint_y=None, height=24)
+        self.size_label = text_label('24sp', color=(1, 1, 1, 1), height=30)
         self.layout.add_widget(self.size_label)
 
-        self.layout.add_widget(Label(text='COLOR', font_name=FONT_PATH, font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=22))
-        self.r_slider = Slider(min=0, max=1, value=1, size_hint_y=None, height=40)
-        self.g_slider = Slider(min=0, max=1, value=0, size_hint_y=None, height=40)
-        self.b_slider = Slider(min=0, max=1, value=0, size_hint_y=None, height=40)
-        for s in (self.r_slider, self.g_slider, self.b_slider):
-            s.bind(value=self._on_color)
-        self.layout.add_widget(self.r_slider)
-        self.layout.add_widget(self.g_slider)
-        self.layout.add_widget(self.b_slider)
+        self.layout.add_widget(text_label('COLOR'))
+        self.r_slider = Slider(min=0, max=1, value=1, size_hint=(1, None), height=44)
+        self.g_slider = Slider(min=0, max=1, value=0, size_hint=(1, None), height=44)
+        self.b_slider = Slider(min=0, max=1, value=0, size_hint=(1, None), height=44)
+        for chan, slider in (('R', self.r_slider), ('G', self.g_slider), ('B', self.b_slider)):
+            slider.bind(value=self._on_color)
+            row = BoxLayout(orientation='horizontal', size_hint_y=None, height=46, spacing=12)
+            chan_lbl = Label(text=chan, font_name=FONT_PATH, font_size='14sp',
+                             color=(1, 0, 0, 1), size_hint_x=None, width=24)
+            row.add_widget(chan_lbl)
+            row.add_widget(slider)
+            self.layout.add_widget(row)
 
-        self.values_label = Label(text='', font_name=FONT_PATH, font_size='14sp', color=(0.8, 0.8, 0.8, 1), size_hint_y=None, height=48, halign='left', valign='top')
-        self.values_label.bind(size=lambda i, s: setattr(i, 'text_size', (s[0], None)))
+        self.values_label = Label(text='', font_name=FONT_PATH, font_size='14sp',
+                                  color=(0.8, 0.8, 0.8, 1), halign='left', valign='middle',
+                                  size_hint_y=None, height=52)
+        self.values_label.bind(size=lambda i, s: setattr(i, 'text_size', (s[0], s[1])))
         self.layout.add_widget(self.values_label)
 
-        self.preview = BoxLayout(orientation='vertical', size_hint_y=None, height=240, padding=[12, 12, 12, 12])
+        self.preview = BoxLayout(orientation='vertical', size_hint_y=None, height=300,
+                                 padding=[16, 16, 16, 16])
         with self.preview.canvas.before:
-            Color(0.02, 0.02, 0.02, 1)
+            Color(0.03, 0.03, 0.03, 1)
             self.preview_bg = Rectangle(size=self.preview.size, pos=self.preview.pos)
         self.preview.bind(size=self._update_preview_bg, pos=self._update_preview_bg)
         sample_text = "Aa Bb Cc 0123\n[] + > _ / - : . , ? !\nABCDEFGHIJKLMNOPQRSTUVWXYZ\nabcdefghijklmnopqrstuvwxyz"
-        self.sample = Label(text=sample_text, font_name=FONT_PATH, font_size='24sp', color=(1, 0, 0, 1), halign='left', valign='top')
+        self.sample = Label(text=sample_text, font_name=FONT_PATH, font_size='24sp',
+                            color=(1, 0, 0, 1), halign='left', valign='top')
         self.sample.bind(size=lambda i, s: setattr(i, 'text_size', (s[0], None)))
         self.preview.add_widget(self.sample)
         self.layout.add_widget(self.preview)
 
-        self.special = Label(text='SPECIAL GLYPHS (Typey in-game): \u2013 \u2014 \u2019 \u2022 \u221e \u00a9 \u2026 \u00e9 \u2020', font_name=FONT_PATH_TYPEY, font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=40, halign='left', valign='top')
-        self.special.bind(size=lambda i, s: setattr(i, 'text_size', (s[0], None)))
+        self.special = Label(text='SPECIAL GLYPHS (Typey in-game): \u2013 \u2014 \u2019 \u2022 \u221e \u00a9 \u2026 \u00e9 \u2020',
+                             font_name=FONT_PATH_TYPEY, font_size='14sp', color=(1, 0, 0, 1),
+                             halign='left', valign='middle', size_hint_y=None, height=58)
+        self.special.bind(size=lambda i, s: setattr(i, 'text_size', (s[0], s[1])))
         self.layout.add_widget(self.special)
 
-        back = Button(text='Back', font_size='22sp', background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1), size_hint_y=None, height=80)
+        back = Button(text='Back', font_size='22sp', background_color=(0.2, 0, 0, 1),
+                      color=(1, 1, 1, 1), size_hint_y=None, height=76)
         back.bind(on_press=self.go_back)
         self.layout.add_widget(back)
 
@@ -1880,7 +1906,7 @@ class AsciiPreviewScreen(Screen):
         super().__init__(**kwargs)
         self.layout = BoxLayout(orientation='vertical', padding=[20, 80 + _top_gap(), 20, 20], spacing=10)
         with self.canvas.before:
-            Color(0, 0, 0, 1)
+            Color(0, 0, 0, 0.68)
             self.bg_rect = Rectangle(size=self.size, pos=self.pos)
         self.bind(size=self._update_bg, pos=self._update_bg)
 
@@ -1929,6 +1955,8 @@ class AsciiPreviewScreen(Screen):
 class RootWidget(FloatLayout):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
+        self.street_bg = RainStreetBackground(size_hint=(1, 1))
+        self.add_widget(self.street_bg)
         self.sm = ScreenManager(transition=FadeTransition(duration=0.5))
         self.sm.add_widget(SplashScreen(name='splash'))
         self.sm.add_widget(MenuScreen(name='menu'))

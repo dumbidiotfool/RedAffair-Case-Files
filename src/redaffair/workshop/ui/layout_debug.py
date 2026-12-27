@@ -471,6 +471,12 @@ class LayoutEditorOverlay(FloatLayout):
                     continue
                 r = get_rect(page, 'section', blk.default)
                 lines.append(_fmt_line(page, 'section', r))
+            try:
+                for page, bid, default in ws.extra_blocks_export():
+                    r = get_rect(page, bid, default)
+                    lines.append(_fmt_line(page, bid, r))
+            except Exception:
+                pass
         for name in self.sm.screen_names:
             if name in ('workshop', 'layoutdebug'):
                 continue
