@@ -1953,6 +1953,11 @@ class AsciiPreviewScreen(Screen):
         self.manager.current = 'cheats'
 
 class RootWidget(FloatLayout):
+    STREET_SCREENS = {'menu', 'caseselect', 'about', 'donate', 'settings',
+                      'palette', 'cheats', 'soundtest', 'fontpreview',
+                      'asciipreview', 'workshop', 'flavoredit', 'import'}
+    CRT_SCREENS = {'game', 'settings'}
+
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.street_bg = RainStreetBackground(size_hint=(1, 1))
@@ -1989,9 +1994,32 @@ class RootWidget(FloatLayout):
         self.add_widget(self.sm)
 
         self.crt_overlay = CRTOverlay()
-        self.crt_overlay.opacity = 1.0
+        self.crt_overlay.opacity = 0.0
         self.add_widget(self.crt_overlay)
-        self.crt_overlay.on_show()
+        self._crt_on = False
+        self.sm.bind(current=self.refresh_background)
+        self.refresh_background()
+
+    def _set_crt(self, on):
+        if on and not self._crt_on:
+            self._crt_on = True
+            self.crt_overlay.opacity = 1.0
+            self.crt_overlay.on_show()
+        elif not on and self._crt_on:
+            self._crt_on = False
+            self.crt_overlay.on_hide()
+            self.crt_overlay.opacity = 0.0
+
+    def refresh_background(self, *args):
+        try:
+            app = App.get_running_app()
+        except Exception:
+            app = None
+        editing = bool(app is not None and getattr(app, 'layout_edit_mode', False))
+        cur = self.sm.current
+        show_street = (not editing) and (cur in self.STREET_SCREENS)
+        self.street_bg.opacity = 1.0 if show_street else 0.0
+        self._set_crt(editing or (cur in self.CRT_SCREENS))
 
     def open_layout_editor(self):
         if LayoutEditorOverlay is None or self.layout_editor is not None:
@@ -2000,6 +2028,7 @@ class RootWidget(FloatLayout):
             self.layout_editor = LayoutEditorOverlay(self)
             self.add_widget(self.layout_editor)
             self.layout_editor.open()
+            self.refresh_background()
         except Exception:
             log_crash(traceback.format_exc())
             self.layout_editor = None
@@ -2011,6 +2040,7 @@ class RootWidget(FloatLayout):
             except Exception:
                 pass
             self.layout_editor = None
+        self.refresh_background()
 
 class RedAffairApp(App):
     current_theme = DARK_THEME

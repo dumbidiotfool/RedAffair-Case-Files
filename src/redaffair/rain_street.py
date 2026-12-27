@@ -1,10 +1,11 @@
-"""Animated rainy street backdrop: skyline, neon eye sign, walkers, rain."""
+"""Animated rainy street backdrop: skyline, neon eye sign, streetlights,
+varied walkers, a smoker, occasional armed passerby, and rain."""
 
 import math
 import random
 
 from kivy.clock import Clock
-from kivy.graphics import Color, Ellipse, Line, Rectangle
+from kivy.graphics import Color, Ellipse, Line, Rectangle, Triangle
 from kivy.graphics.texture import Texture
 from kivy.uix.widget import Widget
 
@@ -24,7 +25,7 @@ def _vgradient(bottom, top, steps=64):
     return tex
 
 
-def _ellipse_points(cx, cy, rx, ry, n=28, a0=0.0, a1=math.pi * 2.0):
+def _ellipse_points(cx, cy, rx, ry, n=24, a0=0.0, a1=math.pi * 2.0):
     pts = []
     for i in range(n + 1):
         a = a0 + (a1 - a0) * i / n
@@ -32,17 +33,22 @@ def _ellipse_points(cx, cy, rx, ry, n=28, a0=0.0, a1=math.pi * 2.0):
     return pts
 
 
+WALKER_KINDS = ['lady_dress', 'lady_skirt', 'hoodie', 'jacket', 'coat', 'worker']
+
+
 class RainStreetBackground(Widget):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self._t = 0.0
-        self._last = 0.0
         self._drops = []
         self._walkers = []
-        self._cars = []
         self._sign = None
+        self._lamp_colors = []
+        self._smoke = []
+        self._smoker = None
+        self._armed = None
+        self._armed_timer = 0.0
         self._built_size = (0.0, 0.0)
-        self._car_timer = 2.0
         self.bind(size=self._on_size, pos=self._on_size)
         self._ev = Clock.schedule_interval(self._tick, 1.0 / 30.0)
 
@@ -55,19 +61,50 @@ class RainStreetBackground(Widget):
         self._built_size = (w, h)
         self._rebuild()
 
-    def _flicker(self, t, rate, phase):
+    @staticmethod
+    def _flicker(t, rate, phase):
         n = math.sin(t * rate + phase * 11.3) * math.sin(t * rate * 2.7 + 1.9)
         drop = 0.25 if math.sin(t * 23.1 + phase * 4.2) > 0.985 else 1.0
         if n > 0.72:
             return 0.45 * drop
         return (0.9 + n * 0.1) * drop
 
+    def _make_walker(self, rng, x, dir_, speed, base_y, size, kind):
+        rim = (1.0, 0.29, 0.11) if rng.random() < 0.5 else (0.29, 0.84, 0.77)
+        w = {
+            'x': x, 'dir': dir_, 'speed': speed, 'base_y': base_y,
+            'size': size, 'phase': rng.random() * math.pi * 2,
+            'step': 3.0 + rng.random() * 1.4, 'kind': kind,
+            'rim': rim, 'weapon': None, 'active': True,
+        }
+        with self.canvas:
+            w['ink'] = Color(0.01, 0.02, 0.03, 0.95)
+            w['body'] = Line(points=[0, 0, 0, 0], width=max(2, int(size * 0.19)),
+                             cap='round', joint='round')
+            w['skirt'] = Line(points=[0, 0, 0, 0], width=max(2, int(size * 0.16)),
+                              cap='round')
+            w['head'] = Ellipse(pos=(0, 0), size=(size * 0.15, size * 0.15))
+            w['hair'] = Line(points=[0, 0, 0, 0], width=max(2, int(size * 0.06)),
+                             cap='round')
+            w['hat'] = Ellipse(pos=(0, 0), size=(size * 0.26, size * 0.055))
+            w['leg1'] = Line(points=[0, 0, 0, 0], width=max(2, int(size * 0.06)), cap='round')
+            w['leg2'] = Line(points=[0, 0, 0, 0], width=max(2, int(size * 0.06)), cap='round')
+            w['arm1'] = Line(points=[0, 0, 0, 0], width=max(2, int(size * 0.05)), cap='round')
+            w['arm2'] = Line(points=[0, 0, 0, 0], width=max(2, int(size * 0.05)), cap='round')
+            w['rim_color'] = Color(rim[0], rim[1], rim[2], 0.45)
+            w['rim_line'] = Line(points=[0, 0, 0, 0], width=1.4, cap='round')
+        return w
+
     def _rebuild(self):
         W, H = self.size
         self.canvas.clear()
         self._drops = []
         self._walkers = []
-        self._cars = []
+        self._smoke = []
+        self._lamp_colors = []
+        self._sign = None
+        self._smoker = None
+        self._armed = None
         rng = random.Random(40417)
 
         horizon = H * 0.30
@@ -78,20 +115,17 @@ class RainStreetBackground(Widget):
             Color(1, 1, 1, 1)
             Rectangle(texture=sky_tex, pos=(0, horizon), size=(W, H - horizon))
             Rectangle(texture=ground_tex, pos=(0, 0), size=(W, horizon))
-
             Color(0.02, 0.05, 0.07, 1)
             Rectangle(pos=(0, horizon - 2), size=(W, 3))
 
-            # skyline layers
-            for ly, (hmin, hmax, wmin, wmax, ink, win_a) in enumerate((
+            for (hmin, hmax, wmin, wmax, ink, win_a) in (
                 (0.16, 0.38, 34, 96, (0.024, 0.047, 0.070), 0.50),
                 (0.24, 0.56, 52, 140, (0.012, 0.027, 0.043), 0.62),
-            )):
+            ):
                 x = -rng.random() * 60
                 while x < W + 20:
                     bw = wmin + rng.random() * (wmax - wmin)
                     bh = (hmin + rng.random() * (hmax - hmin)) * H
-                    top = horizon + bh
                     Color(ink[0], ink[1], ink[2], 1)
                     Rectangle(pos=(x, horizon), size=(bw, bh + 2))
                     cols = max(1, int(bw / 15))
@@ -112,7 +146,6 @@ class RainStreetBackground(Widget):
                                       size=(5, 8))
                     x += bw + 2 + rng.random() * 14
 
-            # wet street reflection streaks
             for _ in range(16):
                 rx = rng.random() * W
                 rw = 30 + rng.random() * 110
@@ -123,6 +156,31 @@ class RainStreetBackground(Widget):
                     Color(0.29, 0.84, 0.77, 0.05 + rng.random() * 0.05)
                 Rectangle(pos=(rx, ry), size=(rw, 2))
 
+        # streetlights
+        for idx, frac in enumerate((0.14, 0.44, 0.79)):
+            lx = W * frac
+            pole_h = H * (0.26 + 0.03 * (idx % 2))
+            top_y = horizon + pole_h
+            with self.canvas:
+                Color(0.16, 0.19, 0.22, 0.95)
+                Line(points=[lx, horizon + 4, lx, top_y], width=3.2)
+                Line(points=[lx, top_y, lx + 24, top_y + 6], width=2.6)
+                Color(1.0, 0.80, 0.44, 0.16)
+                Ellipse(pos=(lx + 24 - 42, top_y + 6 - 34), size=(84, 68))
+                Color(1.0, 0.86, 0.56, 0.92)
+                lamp_c = Color(1.0, 0.86, 0.56, 0.92)
+                Ellipse(pos=(lx + 24 - 8, top_y + 6 - 7), size=(16, 14))
+                self._lamp_colors.append((lamp_c, idx))
+                Color(1.0, 0.82, 0.50, 0.055)
+                Triangle(points=[lx + 24 - 7, top_y + 4,
+                                 lx + 24 + 7, top_y + 4,
+                                 lx + 24 + 46, horizon + 2])
+                Triangle(points=[lx + 24 - 7, top_y + 4,
+                                 lx + 24 + 7, top_y + 4,
+                                 lx + 24 - 46, horizon + 2])
+                Color(1.0, 0.82, 0.50, 0.08)
+                Ellipse(pos=(lx + 24 - 70, horizon - 10), size=(140, 22))
+
         # neon eye sign
         sw = min(max(70.0, W * 0.17), 130.0)
         sh = sw * 0.40
@@ -131,68 +189,98 @@ class RainStreetBackground(Widget):
         self._sign = {
             'x': sx, 'y': sy, 'w': sw, 'h': sh,
             'phase': 0.4, 'rate': 0.7,
-            'frame': None, 'glow': None,
-            'eye_line': None, 'iris': None, 'pupil': None,
             'cx': sx + sw / 2.0, 'cy': sy + sh / 2.0,
+            'ew': sw * 0.72, 'eh': sh * 0.44,
         }
         with self.canvas:
             self._sign['glow_color'] = Color(1.0, 0.29, 0.11, 0.10)
-            glow = Line(rectangle=(sx - 8, sy - 8, sw + 16, sh + 16), width=5)
-            self._sign['glow'] = glow
+            Line(rectangle=(sx - 8, sy - 8, sw + 16, sh + 16), width=5)
             self._sign['frame_color'] = Color(1.0, 0.29, 0.11, 0.95)
-            frame = Line(rectangle=(sx, sy, sw, sh), width=2.5)
-            self._sign['frame'] = frame
-
+            Line(rectangle=(sx, sy, sw, sh), width=2.5)
             self._sign['eye_color'] = Color(1.0, 0.29, 0.11, 0.95)
             cx, cy = self._sign['cx'], self._sign['cy']
-            ew = sw * 0.72
-            eh = sh * 0.44
-            eye = Line(points=self._eye_points(cx, cy, ew, eh, 1.0), width=2.2)
-            self._sign['eye_line'] = eye
-            self._sign['ew'] = ew
-            self._sign['eh'] = eh
-            self._sign['iris_color'] = Color(1.0, 0.35, 0.16, 0.9)
-            iris = Line(points=_ellipse_points(cx, cy, eh * 0.5, eh * 0.5, 20), width=1.4)
-            self._sign['iris'] = iris
+            self._sign['eye_line'] = Line(
+                points=self._eye_points(cx, cy, self._sign['ew'], self._sign['eh'], 1.0),
+                width=2.2)
+            self._sign['iris'] = Line(
+                points=_ellipse_points(cx, cy, self._sign['eh'] * 0.5,
+                                       self._sign['eh'] * 0.5, 20), width=1.4)
             self._sign['pupil_color'] = Color(1.0, 0.55, 0.35, 0.95)
-            pupil = Ellipse(pos=(cx - eh * 0.18, cy - eh * 0.18),
-                            size=(eh * 0.36, eh * 0.36))
-            self._sign['pupil'] = pupil
+            self._sign['pupil'] = Ellipse(
+                pos=(cx - self._sign['eh'] * 0.18, cy - self._sign['eh'] * 0.18),
+                size=(self._sign['eh'] * 0.36, self._sign['eh'] * 0.36))
 
-        # walkers
-        count = 4
+        # background lounger with cigarette (stands near the middle streetlight)
+        sm_x = W * 0.44 + 26
+        sm_base = horizon * 0.58
+        sm_size = H * 0.135
+        sm_head_y = sm_base + sm_size * 0.96
+        mouth_x = sm_x + sm_size * 0.085
+        mouth_y = sm_head_y - sm_size * 0.015
+        tip_x = mouth_x + sm_size * 0.20
+        tip_y = mouth_y + sm_size * 0.01
+        self._smoker = {
+            'x': sm_x, 'base_y': sm_base, 'size': sm_size,
+            'tip_x': tip_x, 'tip_y': tip_y,
+        }
+        with self.canvas:
+            Color(0.01, 0.02, 0.03, 0.96)
+            Line(points=[sm_x, sm_base + sm_size * 0.44,
+                         sm_x, sm_base + sm_size * 0.86], width=int(sm_size * 0.20),
+                 cap='round')
+            Line(points=[sm_x - sm_size * 0.05, sm_base + sm_size * 0.44,
+                         sm_x - sm_size * 0.06, sm_base + sm_size * 0.04],
+                 width=int(sm_size * 0.06), cap='round')
+            Line(points=[sm_x + sm_size * 0.05, sm_base + sm_size * 0.44,
+                         sm_x + sm_size * 0.07, sm_base + sm_size * 0.04],
+                 width=int(sm_size * 0.06), cap='round')
+            Ellipse(pos=(sm_x - sm_size * 0.075, sm_head_y - sm_size * 0.075),
+                    size=(sm_size * 0.15, sm_size * 0.15))
+            Ellipse(pos=(sm_x - sm_size * 0.14, sm_head_y + sm_size * 0.03),
+                    size=(sm_size * 0.28, sm_size * 0.055))
+            # arm raised to cigarette
+            Line(points=[sm_x + sm_size * 0.06, sm_base + sm_size * 0.78,
+                         sm_x + sm_size * 0.15, sm_base + sm_size * 0.90],
+                 width=int(sm_size * 0.05), cap='round')
+            Color(0.85, 0.82, 0.76, 0.95)
+            Line(points=[mouth_x, mouth_y, tip_x, tip_y], width=2.2)
+            Color(1.0, 0.25, 0.10, 0.95)
+            Ellipse(pos=(tip_x - 2.5, tip_y - 2.5), size=(5, 5))
+        # smoke wisps
+        for i in range(6):
+            with self.canvas:
+                c = Color(0.72, 0.75, 0.78, 0.0)
+                ln = Line(points=[tip_x, tip_y, tip_x, tip_y], width=1.5 + i * 0.25,
+                          cap='round')
+            self._smoke.append({'color': c, 'line': ln, 'offset': i / 6.0})
+
+        # walkers, varied silhouettes
+        count = 6
         for k in range(count):
-            d = 0.25 + rng.random() * 0.75
+            d = 0.20 + rng.random() * 0.80
             base_y = 8.0 + d * max(10.0, horizon - 26.0)
             size = H * (0.11 + d * 0.07)
-            rim = (1.0, 0.29, 0.11) if rng.random() < 0.5 else (0.29, 0.84, 0.77)
-            walker = {
-                'x': rng.random() * (W + 200) - 100,
-                'dir': 1 if rng.random() < 0.5 else -1,
-                'speed': 14.0 + rng.random() * 22.0,
-                'base_y': base_y,
-                'size': size,
-                'phase': rng.random() * math.pi * 2,
-                'step': 3.0 + rng.random() * 1.4,
-                'rim': rim,
-            }
-            with self.canvas:
-                Color(0.01, 0.02, 0.03, 0.95)
-                body = Line(points=[0, 0, 0, 0], width=max(2, int(size * 0.20)),
-                            cap='round', joint='round')
-                head = Ellipse(pos=(0, 0), size=(size * 0.15, size * 0.15))
-                hat = Ellipse(pos=(0, 0), size=(size * 0.26, size * 0.06))
-                leg1 = Line(points=[0, 0, 0, 0], width=max(2, int(size * 0.06)), cap='round')
-                leg2 = Line(points=[0, 0, 0, 0], width=max(2, int(size * 0.06)), cap='round')
-                arm1 = Line(points=[0, 0, 0, 0], width=max(2, int(size * 0.05)), cap='round')
-                arm2 = Line(points=[0, 0, 0, 0], width=max(2, int(size * 0.05)), cap='round')
-                Color(rim[0], rim[1], rim[2], 0.45)
-                rim_line = Line(points=[0, 0, 0, 0], width=1.4, cap='round')
-            walker.update({'body': body, 'head': head, 'hat': hat,
-                           'leg1': leg1, 'leg2': leg2, 'arm1': arm1, 'arm2': arm2,
-                           'rim_line': rim_line})
-            self._walkers.append(walker)
+            kind = WALKER_KINDS[k % len(WALKER_KINDS)]
+            x = rng.random() * (W + 200) - 100
+            dir_ = 1 if rng.random() < 0.5 else -1
+            speed = 14.0 + rng.random() * 22.0
+            self._walkers.append(self._make_walker(rng, x, dir_, speed, base_y, size, kind))
         self._walkers.sort(key=lambda w: w['base_y'])
+
+        # armed passerby (inactive until spawned)
+        d = 0.55
+        self._armed = self._make_walker(rng, -300, 1, 26.0,
+                                        10.0 + d * max(10.0, horizon - 26.0),
+                                        H * 0.12, 'jacket')
+        self._armed['active'] = False
+        self._armed['weapon'] = None
+        with self.canvas:
+            self._armed['weapon_color'] = Color(0.86, 0.89, 0.92, 0.0)
+            self._armed['weapon_line'] = Line(points=[0, 0, 0, 0], width=3.5, cap='round')
+            self._armed['weapon_color2'] = Color(0.35, 0.35, 0.38, 0.0)
+            self._armed['weapon_line2'] = Line(points=[0, 0, 0, 0], width=3.0, cap='round')
+        self._hide_weapon_walker(self._armed)
+        self._armed_timer = rng.uniform(8.0, 18.0)
 
         # rain
         drop_count = max(40, min(120, int(W * H / 26000)))
@@ -212,7 +300,6 @@ class RainStreetBackground(Widget):
                                     width=drop['w'])
             self._drops.append(drop)
 
-        # parked car light glints (static)
         with self.canvas:
             for _ in range(3):
                 cx = rng.random() * W
@@ -229,13 +316,174 @@ class RainStreetBackground(Widget):
         h2 = eh * 0.9 * open_amt
         for i in range(n + 1):
             u = i / float(n)
-            x = cx - w2 + ew * u
-            pts.extend((x, cy + math.sin(math.pi * u) * h2))
+            pts.extend((cx - w2 + ew * u, cy + math.sin(math.pi * u) * h2))
         for i in range(n, -1, -1):
             u = i / float(n)
-            x = cx - w2 + ew * u
-            pts.extend((x, cy - math.sin(math.pi * u) * h2))
+            pts.extend((cx - w2 + ew * u, cy - math.sin(math.pi * u) * h2))
         return pts
+
+    def _hide_weapon_walker(self, w):
+        for key in ('weapon_color', 'weapon_color2'):
+            c = w.get(key)
+            if c is not None:
+                c.rgba = (c.rgba[0], c.rgba[1], c.rgba[2], 0.0)
+        for key in ('weapon_line', 'weapon_line2'):
+            ln = w.get(key)
+            if ln is not None:
+                ln.points = [0, 0, 0, 0]
+        ink = w.get('ink')
+        if ink is not None:
+            ink.rgba = (ink.rgba[0], ink.rgba[1], ink.rgba[2], 0.0)
+        rim = w.get('rim_color')
+        if rim is not None:
+            rim.rgba = (rim.rgba[0], rim.rgba[1], rim.rgba[2], 0.0)
+
+    def _show_walker_graphics(self, w):
+        ink = w.get('ink')
+        if ink is not None:
+            ink.rgba = (0.01, 0.02, 0.03, 0.95)
+        rim = w.get('rim_color')
+        if rim is not None:
+            r = w.get('rim', (1.0, 0.29, 0.11))
+            rim.rgba = (r[0], r[1], r[2], 0.45)
+
+    def _spawn_armed(self, W, H, rng):
+        w = self._armed
+        if w is None:
+            return
+        w['weapon'] = rng.choice(['knife', 'gun', 'pipe', 'bat'])
+        w['kind'] = rng.choice(WALKER_KINDS)
+        w['dir'] = 1 if rng.random() < 0.5 else -1
+        w['x'] = (-w['size'] * 0.5 - 30) if w['dir'] > 0 else (W + w['size'] * 0.5 + 30)
+        w['speed'] = 24.0 + rng.random() * 16.0
+        w['phase'] = rng.random() * math.pi * 2
+        w['active'] = True
+        self._show_walker_graphics(w)
+        if w['weapon'] in ('pipe', 'bat'):
+            w['weapon_color'].rgba = (0.72, 0.72, 0.74, 0.95)
+        else:
+            w['weapon_color'].rgba = (0.88, 0.91, 0.95, 0.95)
+        w['weapon_color2'].rgba = (0.28, 0.28, 0.31, 0.95)
+
+    def _draw_walker(self, w, t):
+        S = w['size']
+        x = w['x']
+        base_y = w['base_y']
+        kind = w['kind']
+        stride = math.sin(w['phase'])
+        bob = abs(math.cos(w['phase'])) * S * 0.015
+        hip_ratio = 0.45
+        shoulder_y = base_y + S * 0.86 + bob
+        head_y = base_y + S * 0.96 + bob
+        hip_y = base_y + S * hip_ratio + bob
+        if kind == 'coat':
+            hip_y = base_y + S * 0.30 + bob
+        w['body'].points = [x, hip_y, x + w['dir'] * S * 0.02, shoulder_y]
+        hd = S * 0.16 if kind not in ('lady_dress', 'lady_skirt') else S * 0.145
+        w['head'].pos = (x - hd / 2.0, head_y - hd / 2.0)
+        w['head'].size = (hd, hd)
+
+        if kind in ('lady_dress', 'lady_skirt'):
+            # long hair
+            w['hair'].points = [x - w['dir'] * S * 0.05, head_y + hd * 0.35,
+                                x - w['dir'] * S * 0.10, head_y - S * 0.10]
+            w['hat'].pos = (0, 0)
+            w['hat'].size = (0, 0)
+            if kind == 'lady_dress':
+                hem_y = base_y + S * 0.30 + bob
+                w['skirt'].points = [x, base_y + S * 0.62 + bob,
+                                     x - w['dir'] * S * 0.02, hem_y]
+                w['skirt'].width = max(2, int(S * 0.26))
+                hip_leg = hem_y
+            else:
+                hem_y = base_y + S * 0.48 + bob
+                w['skirt'].points = [x, base_y + S * 0.64 + bob,
+                                     x - w['dir'] * S * 0.01, hem_y]
+                w['skirt'].width = max(2, int(S * 0.18))
+                hip_leg = hem_y
+        else:
+            w['skirt'].points = [0, 0, 0, 0]
+            w['hair'].points = [0, 0, 0, 0]
+            if kind == 'worker':
+                w['hat'].pos = (x - S * 0.12, head_y + hd * 0.38)
+                w['hat'].size = (S * 0.24, S * 0.05)
+            elif kind == 'hoodie':
+                w['hat'].pos = (x - S * 0.10, head_y + hd * 0.20)
+                w['hat'].size = (S * 0.20, S * 0.10)
+            else:
+                w['hat'].pos = (x - S * 0.13, head_y + hd * 0.36)
+                w['hat'].size = (S * 0.26, S * 0.05)
+            hip_leg = hip_y
+
+        swing = stride * S * 0.26
+        foot_y = base_y + bob
+        w['leg1'].points = [x - S * 0.05, hip_leg, x - S * 0.05 + swing, foot_y]
+        w['leg2'].points = [x + S * 0.05, hip_leg, x + S * 0.05 - swing, foot_y]
+        arm_y = shoulder_y - S * 0.10
+        if kind == 'hoodie':
+            arm_len = S * 0.16
+            arm_x = S * 0.02
+            w['arm1'].points = [x - S * 0.06, arm_y, x - S * 0.06, arm_y - arm_len]
+            w['arm2'].points = [x + S * 0.06, arm_y, x + S * 0.06, arm_y - arm_len]
+        else:
+            arm_x = S * 0.02
+            w['arm1'].points = [x - arm_x, arm_y, x - arm_x - swing * 0.7, arm_y - S * 0.24]
+            w['arm2'].points = [x + arm_x, arm_y, x + arm_x + swing * 0.7, arm_y - S * 0.24]
+        w['rim_line'].points = [
+            x + w['dir'] * S * 0.10, shoulder_y - S * 0.05,
+            x + w['dir'] * S * 0.12, hip_leg + S * 0.05,
+        ]
+        _ = arm_y
+
+    def _draw_weapon(self, w, t):
+        weapon = w.get('weapon')
+        if not weapon or not w.get('active'):
+            self._hide_weapon_walker(w)
+            return
+        S = w['size']
+        x = w['x']
+        base_y = w['base_y']
+        bob = abs(math.cos(w['phase'])) * S * 0.015
+        shoulder_y = base_y + S * 0.86 + bob
+        hand_x = x + w['dir'] * S * 0.22
+        hand_y = shoulder_y - S * 0.18
+        # weapon hand arm
+        w['arm2'].points = [x + w['dir'] * S * 0.04, shoulder_y - S * 0.10,
+                            hand_x, hand_y]
+        d = w['dir']
+        if weapon == 'knife':
+            w['weapon_color'].rgba = (0.9, 0.93, 0.97, 0.95)
+            w['weapon_line'].width = 3.2
+            w['weapon_line'].points = [hand_x, hand_y,
+                                       hand_x + d * S * 0.30, hand_y + S * 0.04]
+            w['weapon_line2'].points = [0, 0, 0, 0]
+            w['weapon_color2'].rgba = (0.9, 0.93, 0.97, 0.0)
+        elif weapon == 'gun':
+            w['weapon_color'].rgba = (0.18, 0.18, 0.20, 0.95)
+            w['weapon_line'].width = 4.2
+            w['weapon_line'].points = [hand_x, hand_y + S * 0.02,
+                                       hand_x + d * S * 0.20, hand_y + S * 0.03]
+            w['weapon_color2'].rgba = (0.18, 0.18, 0.20, 0.95)
+            w['weapon_line2'].width = 3.4
+            w['weapon_line2'].points = [hand_x, hand_y, hand_x, hand_y - S * 0.07]
+        elif weapon == 'pipe':
+            w['weapon_color'].rgba = (0.72, 0.74, 0.76, 0.95)
+            w['weapon_line'].width = 4.0
+            w['weapon_line'].points = [hand_x, hand_y,
+                                       hand_x + d * S * 0.56, hand_y - S * 0.08]
+            w['weapon_color2'].rgba = (0.72, 0.74, 0.76, 0.0)
+            w['weapon_line2'].points = [0, 0, 0, 0]
+        else:  # bat
+            w['weapon_color'].rgba = (0.52, 0.36, 0.20, 0.95)
+            w['weapon_line'].width = 5.0
+            w['weapon_line'].points = [hand_x, hand_y,
+                                       hand_x + d * S * 0.46, hand_y + S * 0.10]
+            w['weapon_color2'].rgba = (0.52, 0.36, 0.20, 0.0)
+            w['weapon_line2'].points = [0, 0, 0, 0]
+        w['weapon_color'].rgba = (w['weapon_color'].rgba[0],
+                                  w['weapon_color'].rgba[1],
+                                  w['weapon_color'].rgba[2], 0.95)
+        _ = t
 
     def _tick(self, dt):
         if not self.size or self.size[0] < 10:
@@ -244,29 +492,50 @@ class RainStreetBackground(Widget):
         self._t += dt
         t = self._t
 
-        # neon eye sign flicker + blink
+        # lamps subtle flicker
+        for c, idx in self._lamp_colors:
+            lum = 0.86 + 0.08 * math.sin(t * (1.1 + idx * 0.4) + idx * 1.7)
+            c.rgba = (1.0, 0.86, 0.56, lum)
+
+        # neon eye sign
         sign = self._sign
         if sign:
-            lum = self._flicker(t, sign['rate'], sign['phase'])
-            lum = max(0.0, min(1.05, lum))
-            fc = sign['frame_color']
-            fc.rgba = (1.0, 0.29, 0.11, 0.95 * lum)
-            gc = sign['glow_color']
-            gc.rgba = (1.0, 0.29, 0.11, 0.10 * lum)
-            ec = sign['eye_color']
-            ec.rgba = (1.0, 0.29, 0.11, 0.95 * lum)
+            lum = max(0.0, min(1.05, self._flicker(t, sign['rate'], sign['phase'])))
+            sign['frame_color'].rgba = (1.0, 0.29, 0.11, 0.95 * lum)
+            sign['glow_color'].rgba = (1.0, 0.29, 0.11, 0.10 * lum)
+            sign['eye_color'].rgba = (1.0, 0.29, 0.11, 0.95 * lum)
             beat = math.sin(t * 1.3 + sign['phase'] * 3.7)
             open_amt = 1.0 - 0.92 * (max(0.0, beat) ** 42)
             sign['eye_line'].points = self._eye_points(
                 sign['cx'], sign['cy'], sign['ew'], sign['eh'], open_amt)
-            ry = max(1.0, sign['eh'] * 0.5 * open_amt)
             cx, cy = sign['cx'], sign['cy']
+            ry = max(1.0, sign['eh'] * 0.5 * open_amt)
             sign['iris'].points = _ellipse_points(cx, cy, sign['eh'] * 0.5, ry, 20)
-            sign['pupil'].pos = (cx - sign['eh'] * 0.18, cy - sign['eh'] * 0.18 * open_amt)
-            sign['pupil'].size = (sign['eh'] * 0.36, sign['eh'] * 0.36 * max(0.08, open_amt))
+            sign['pupil'].pos = (cx - sign['eh'] * 0.18,
+                                 cy - sign['eh'] * 0.18 * open_amt)
+            sign['pupil'].size = (sign['eh'] * 0.36,
+                                  sign['eh'] * 0.36 * max(0.08, open_amt))
+
+        # cigarette smoke
+        smoker = self._smoker
+        if smoker and self._smoke:
+            tip_x, tip_y = smoker['tip_x'], smoker['tip_y']
+            size = smoker['size']
+            for i, puff in enumerate(self._smoke):
+                prog = (t * 0.16 + puff['offset']) % 1.0
+                pts = []
+                segs = 7
+                for j in range(segs + 1):
+                    u = prog * (0.35 + 0.65 * (j / segs))
+                    yy = tip_y + u * size * 1.5
+                    xx = tip_x + math.sin(u * 9.0 + t * 1.4 + i * 1.3) * (3.0 + 16.0 * u)
+                    pts.extend((xx, yy))
+                puff['line'].points = pts
+                alpha = 0.30 * math.sin(math.pi * prog) * (1.0 - 0.5 * prog)
+                c = puff['color']
+                c.rgba = (0.72, 0.76, 0.80, max(0.0, alpha))
 
         # walkers
-        stride_len = max(6.0, W * 0.012)
         for w in self._walkers:
             w['x'] += w['dir'] * w['speed'] * dt
             w['phase'] += dt * w['step']
@@ -275,35 +544,29 @@ class RainStreetBackground(Widget):
                 w['x'] = -S * 0.4 - 30
             elif w['dir'] < 0 and w['x'] + S * 0.4 < -30:
                 w['x'] = W + S * 0.4 + 30
-            x = w['x']
-            base_y = w['base_y']
-            stride = math.sin(w['phase'])
-            bob = abs(math.cos(w['phase'])) * S * 0.015
-            hip_y = base_y + S * 0.45 + bob
-            shoulder_y = base_y + S * 0.86 + bob
-            head_y = base_y + S * 0.96 + bob
-            w['body'].points = [x, hip_y, x + w['dir'] * S * 0.02, shoulder_y]
-            hd = S * 0.16
-            w['head'].pos = (x - hd / 2.0, head_y - hd / 2.0)
-            w['head'].size = (hd, hd)
-            w['hat'].pos = (x - S * 0.14, head_y + hd * 0.36)
-            w['hat'].size = (S * 0.28, S * 0.055)
-            swing = stride * S * 0.26
-            foot_y = base_y + bob
-            w['leg1'].points = [x - S * 0.05, hip_y, x - S * 0.05 + swing, foot_y]
-            w['leg2'].points = [x + S * 0.05, hip_y, x + S * 0.05 - swing, foot_y]
-            arm_y = shoulder_y - S * 0.10
-            w['arm1'].points = [x - S * 0.02, arm_y, x - S * 0.02 - swing * 0.7, arm_y - S * 0.24]
-            w['arm2'].points = [x + S * 0.02, arm_y, x + S * 0.02 + swing * 0.7, arm_y - S * 0.24]
-            rc = w['rim']
-            w['rim_line'].points = [
-                x + w['dir'] * S * 0.10, shoulder_y - S * 0.05,
-                x + w['dir'] * S * 0.12, hip_y + S * 0.05,
-            ]
-            wc = w['rim_line']
-            _ = rc
-            if stride_len < 0:
-                pass
+            self._draw_walker(w, t)
+
+        # armed passerby
+        self._armed_timer -= dt
+        armed = self._armed
+        if armed is not None:
+            if not armed.get('active'):
+                if self._armed_timer <= 0:
+                    self._spawn_armed(W, H, random)
+            else:
+                armed['x'] += armed['dir'] * armed['speed'] * dt
+                armed['phase'] += dt * armed['step']
+                S = armed['size']
+                off = ((armed['dir'] > 0 and armed['x'] - S * 0.5 > W + 30) or
+                       (armed['dir'] < 0 and armed['x'] + S * 0.5 < -30))
+                if off:
+                    armed['active'] = False
+                    armed['weapon'] = None
+                    self._hide_weapon_walker(armed)
+                    self._armed_timer = random.uniform(10.0, 24.0)
+                else:
+                    self._draw_walker(armed, t)
+                    self._draw_weapon(armed, t)
 
         # rain
         for d in self._drops:
