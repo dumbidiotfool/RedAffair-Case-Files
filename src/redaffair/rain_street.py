@@ -110,22 +110,16 @@ class RainStreetBackground(Widget):
         }
         with self.canvas:
             w['ink'] = self._c(0.01, 0.02, 0.03, 0.95)
-            w['body'] = Line(points=[0, 0, 0, 0], width=max(2, int(size * 0.17)),
-                             cap='round', joint='round')
-            w['neck'] = Line(points=[0, 0, 0, 0], width=max(2, int(size * 0.055)),
-                             cap='round')
-            w['skirt'] = Line(points=[0, 0, 0, 0], width=max(2, int(size * 0.16)),
-                              cap='round')
-            w['head'] = Ellipse(pos=(0, 0), size=(size * 0.15, size * 0.15))
-            w['hair'] = Line(points=[0, 0, 0, 0], width=max(2, int(size * 0.06)),
-                             cap='round')
-            w['hat'] = Ellipse(pos=(0, 0), size=(size * 0.26, size * 0.055))
-            w['leg1'] = Line(points=[0, 0, 0, 0], width=max(2, int(size * 0.06)), cap='round')
-            w['leg2'] = Line(points=[0, 0, 0, 0], width=max(2, int(size * 0.06)), cap='round')
-            w['arm1'] = Line(points=[0, 0, 0, 0], width=max(2, int(size * 0.05)), cap='round')
-            w['arm2'] = Line(points=[0, 0, 0, 0], width=max(2, int(size * 0.05)), cap='round')
-            w['rim_color'] = self._c(rim[0], rim[1], rim[2], 0.55)
-            w['rim_line'] = Line(points=[0, 0, 0, 0], width=1.4, cap='round')
+            w['coat'] = [Triangle(points=[0, 0, 0, 0, 0, 0]) for _ in range(6)]
+            w['head'] = Ellipse(pos=(0, 0), size=(size * 0.144, size * 0.144))
+            w['brim'] = Ellipse(pos=(0, 0), size=(size * 0.27, size * 0.056))
+            w['crown'] = Ellipse(pos=(0, 0), size=(size * 0.15, size * 0.085))
+            w['leg1'] = Line(points=[0, 0, 0, 0], width=max(2, int(size * 0.055)), cap='round')
+            w['leg2'] = Line(points=[0, 0, 0, 0], width=max(2, int(size * 0.055)), cap='round')
+            w['arm2'] = Line(points=[0, 0, 0, 0], width=max(2, int(size * 0.055)), cap='round')
+            w['rim_color'] = self._c(rim[0], rim[1], rim[2], 0.42)
+            w['rim_line'] = Line(points=[0, 0, 0, 0], width=max(1.2, size * 0.012), cap='round')
+            w['rim_hat'] = Line(points=[0, 0, 0, 0], width=max(1.0, size * 0.008), cap='round')
         return w
 
     def _rebuild(self):
@@ -378,7 +372,7 @@ class RainStreetBackground(Widget):
         rim = w.get('rim_color')
         if rim is not None:
             r = w.get('rim', (1.0, 0.29, 0.11))
-            self._set_color(rim, r[0], r[1], r[2], 0.55)
+            self._set_color(rim, r[0], r[1], r[2], 0.42)
 
     def _spawn_armed(self, W, H, rng):
         w = self._armed
@@ -403,58 +397,50 @@ class RainStreetBackground(Widget):
         S = w['size']
         x = w['x']
         base_y = w['base_y']
-        kind = w['kind']
-        stride = math.sin(w['phase'])
-        bob = abs(math.cos(w['phase'])) * S * 0.015
-        hip_ratio = 0.42
-        shoulder_y = base_y + S * 0.70 + bob
-        head_y = base_y + S * 0.95 + bob
-        hip_y = base_y + S * hip_ratio + bob
-        if kind == 'coat':
-            hip_y = base_y + S * 0.30 + bob
-        w['body'].points = [x, hip_y, x + w['dir'] * S * 0.02, shoulder_y]
-        hd = S * 0.17 if kind not in ('lady_dress', 'lady_skirt') else S * 0.155
-        w['head'].pos = (x - hd / 2.0, head_y - hd / 2.0)
-        w['head'].size = (hd, hd)
-        w['neck'].points = [x, shoulder_y + S * 0.02, x - w['dir'] * S * 0.01, head_y - hd * 0.35]
+        d = w['dir']
+        phase = w['phase']
+        bob = abs(math.cos(phase)) * S * 0.015
+        sway = math.sin(phase * 2.0) * S * 0.028
 
-        if kind in ('lady_dress', 'lady_skirt'):
-            # long hair
-            w['hair'].points = [x - w['dir'] * S * 0.05, head_y + hd * 0.35,
-                                x - w['dir'] * S * 0.10, head_y - S * 0.10]
-            w['hat'].pos = (0, 0)
-            w['hat'].size = (0, 0)
-            if kind == 'lady_dress':
-                hem_y = base_y + S * 0.30 + bob
-                w['skirt'].points = [x, base_y + S * 0.62 + bob,
-                                     x - w['dir'] * S * 0.02, hem_y]
-                w['skirt'].width = max(2, int(S * 0.26))
-                hip_leg = hem_y
-            else:
-                hem_y = base_y + S * 0.48 + bob
-                w['skirt'].points = [x, base_y + S * 0.64 + bob,
-                                     x - w['dir'] * S * 0.01, hem_y]
-                w['skirt'].width = max(2, int(S * 0.18))
-                hip_leg = hem_y
-        else:
-            w['skirt'].points = [0, 0, 0, 0]
-            w['hair'].points = [0, 0, 0, 0]
-            if kind == 'worker':
-                w['hat'].pos = (x - S * 0.12, head_y + hd * 0.38)
-                w['hat'].size = (S * 0.24, S * 0.05)
-            elif kind == 'hoodie':
-                w['hat'].pos = (x - S * 0.10, head_y + hd * 0.20)
-                w['hat'].size = (S * 0.20, S * 0.10)
-            else:
-                w['hat'].pos = (x - S * 0.13, head_y + hd * 0.36)
-                w['hat'].size = (S * 0.26, S * 0.05)
-            hip_leg = hip_y
+        def wx(lx):
+            return x + d * lx * S
+
+        def wy(ly):
+            return base_y + bob + ly * S
+
+        verts = [
+            (0.0, 0.88),
+            (0.135, 0.83),
+            (0.19, 0.52),
+            (0.235 - sway, 0.20),
+            (0.02, 0.165),
+            (-0.225 - sway, 0.20),
+            (-0.19, 0.52),
+            (-0.135, 0.83),
+        ]
+        p0 = (wx(verts[0][0]), wy(verts[0][1]))
+        for i in range(6):
+            a = verts[i + 1]
+            b = verts[(i + 2) % 8]
+            pa = (wx(a[0]), wy(a[1]))
+            pb = (wx(b[0]), wy(b[1]))
+            w['coat'][i].points = [p0[0], p0[1], pa[0], pa[1], pb[0], pb[1]]
+
+        hd = S * 0.144
+        cx = wx(0.005)
+        cy = wy(0.915)
+        w['head'].pos = (cx - hd / 2.0, cy - hd / 2.0)
+        w['head'].size = (hd, hd)
+        w['brim'].pos = (cx - S * 0.135, wy(0.955) - S * 0.028)
+        w['brim'].size = (S * 0.27, S * 0.056)
+        w['crown'].pos = (cx - S * 0.075, wy(0.955))
+        w['crown'].size = (S * 0.15, S * 0.085)
 
         amp = S * 0.22
+
         def foot_offset(ph):
             ph = ph % (math.pi * 2.0)
             if ph <= math.pi:
-                # stance: foot moves back linearly at ground speed
                 rel = amp * (1.0 - 2.0 * (ph / math.pi))
                 lift = 0.0
             else:
@@ -462,26 +448,19 @@ class RainStreetBackground(Widget):
                 rel = -amp + 2.0 * amp * u
                 lift = math.sin(math.pi * u) * S * 0.08
             return rel, lift
-        rel1, lift1 = foot_offset(w['phase'])
-        rel2, lift2 = foot_offset(w['phase'] + math.pi)
-        d = w['dir']
-        w['leg1'].points = [x - S * 0.05, hip_leg, x + d * rel1, base_y + bob + lift1]
-        w['leg2'].points = [x + S * 0.05, hip_leg, x + d * rel2, base_y + bob + lift2]
-        swing = math.sin(w['phase'])
-        arm_y = shoulder_y - S * 0.10
-        if kind == 'hoodie':
-            arm_len = S * 0.16
-            w['arm1'].points = [x - S * 0.06, arm_y, x - S * 0.06, arm_y - arm_len]
-            w['arm2'].points = [x + S * 0.06, arm_y, x + S * 0.06, arm_y - arm_len]
-        else:
-            arm_x = S * 0.02
-            w['arm1'].points = [x - arm_x, arm_y, x - arm_x - swing * S * 0.13, arm_y - S * 0.20]
-            w['arm2'].points = [x + arm_x, arm_y, x + arm_x + swing * S * 0.13, arm_y - S * 0.20]
+
+        rel1, lift1 = foot_offset(phase)
+        rel2, lift2 = foot_offset(phase + math.pi)
+        hip_leg = base_y + S * 0.25 + bob
+        w['leg1'].points = [wx(-0.07), hip_leg, x + d * rel1, base_y + bob + lift1]
+        w['leg2'].points = [wx(0.07), hip_leg, x + d * rel2, base_y + bob + lift2]
+
         w['rim_line'].points = [
-            x + w['dir'] * S * 0.10, shoulder_y - S * 0.05,
-            x + w['dir'] * S * 0.12, hip_leg + S * 0.05,
+            wx(0.132), wy(0.83),
+            wx(0.19), wy(0.55),
+            wx(0.225 - sway), wy(0.20),
         ]
-        _ = arm_y
+        w['rim_hat'].points = [wx(-0.10), wy(0.952), wx(0.11), wy(0.952)]
 
     def _draw_weapon(self, w, t):
         weapon = w.get('weapon')
@@ -491,19 +470,19 @@ class RainStreetBackground(Widget):
         S = w['size']
         x = w['x']
         base_y = w['base_y']
+        d = w['dir']
         bob = abs(math.cos(w['phase'])) * S * 0.015
-        shoulder_y = base_y + S * 0.86 + bob
-        hand_x = x + w['dir'] * S * 0.22
-        hand_y = shoulder_y - S * 0.18
+        hand_x = x + d * S * 0.22
+        hand_y = base_y + S * 0.56 + bob
         # weapon hand arm
-        w['arm2'].points = [x + w['dir'] * S * 0.04, shoulder_y - S * 0.10,
+        w['arm2'].points = [x + d * S * 0.10, base_y + S * 0.78 + bob,
                             hand_x, hand_y]
         d = w['dir']
         if weapon == 'knife':
             self._set_color(w['weapon_color'], 0.9, 0.93, 0.97, 0.95)
             w['weapon_line'].width = 3.2
             w['weapon_line'].points = [hand_x, hand_y,
-                                       hand_x + d * S * 0.30, hand_y + S * 0.04]
+                                       hand_x + d * S * 0.11, hand_y + S * 0.02]
             w['weapon_line2'].points = [0, 0, 0, 0]
             self._set_color(w['weapon_color2'], 0.9, 0.93, 0.97, 0.0)
         elif weapon == 'gun':
