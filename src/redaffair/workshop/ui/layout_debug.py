@@ -421,11 +421,7 @@ class LayoutEditorOverlay(FloatLayout):
         page = self._page()
         if page is None:
             return
-        if page.startswith('workshop.'):
-            reset_page('workshop')
-            reset_page(page)
-        else:
-            reset_page(page)
+        reset_page(page)
         save_layout()
         self._show_toast('RESET ' + page)
         self._redraw()
@@ -435,12 +431,12 @@ class LayoutEditorOverlay(FloatLayout):
         self._toast_until = time.time() + secs
         self._redraw()
 
-    def _coords_text(self):
+    def _coords_text(self, only_page=None):
         save_layout()
-        return '\n'.join(self._export_lines())
+        return '\n'.join(self._export_lines(only_page))
 
     def _copy_coords(self, *a):
-        txt = self._coords_text()
+        txt = self._coords_text(self._page())
         ok = False
         try:
             if Clipboard is not None:
@@ -450,9 +446,38 @@ class LayoutEditorOverlay(FloatLayout):
             ok = False
         self._show_toast('COPIED' if ok else 'CLIPBOARD FAILED')
 
-    def _export_lines(self):
+    def _export_lines(self, only_page=None):
         W, H = self._wh()
         lines = [f'RACF LAYOUT 1 {int(W)}x{int(H)}']
+        if only_page is not None:
+            if only_page.startswith('workshop.'):
+                rail_blk = blocks_for('workshop').get('rail')
+                if rail_blk is not None:
+                    r = get_rect('workshop', 'rail', rail_blk.default)
+                    lines.append(_fmt_line('workshop', 'rail', r))
+                sec_blk = blocks_for(only_page).get('section')
+                if sec_blk is not None:
+                    r = get_rect(only_page, 'section', sec_blk.default)
+                    lines.append(_fmt_line(only_page, 'section', r))
+                try:
+                    ws_cur = self.sm.get_screen('workshop')
+                    for page, bid, default in ws_cur.extra_blocks_export():
+                        if page == only_page:
+                            r = get_rect(page, bid, default)
+                            lines.append(_fmt_line(page, bid, r))
+                except Exception:
+                    pass
+            else:
+                blocks = blocks_for(only_page)
+                if blocks:
+                    for bid, blk in blocks.items():
+                        r = get_rect(only_page, bid, blk.default)
+                        lines.append(_fmt_line(only_page, bid, r))
+                else:
+                    r = get_rect(only_page, 'content', {'x': 0.0, 'y': 0.0,
+                                                        'w': 1.0, 'h': 1.0, 's': 1.0})
+                    lines.append(_fmt_line(only_page, 'content', r))
+            return lines
         ws = None
         try:
             ws = self.sm.get_screen('workshop')

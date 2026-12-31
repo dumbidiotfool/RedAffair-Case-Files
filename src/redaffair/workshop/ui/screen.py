@@ -28,6 +28,23 @@ FONT_PATH = str(Path(__file__).resolve().parents[2] / 'fonts' / 'veteran_typewri
 def _font():
     return FONT_PATH if Path(FONT_PATH).exists() else 'Roboto'
 
+def _make_header(title, on_add, height=60):
+    header = FloatLayout(size_hint_y=None, height=height)
+    lbl = Label(text=title, font_name=_font(), font_size='14sp', color=(1, 0, 0, 1),
+                halign='center', valign='middle')
+    lbl.size_hint = (1, 1)
+    lbl.pos_hint = {'x': 0, 'y': 0}
+    lbl.bind(size=lambda inst, size: setattr(inst, 'text_size', (size[0], size[1])))
+    header.add_widget(lbl)
+    add_btn = Button(text='[+]', font_name=_font(), font_size='15sp',
+                     size_hint=(None, None), size=(44, 44),
+                     pos_hint={'right': 1, 'center_y': 0.5},
+                     background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1))
+    add_btn.bind(on_press=on_add)
+    header.add_widget(add_btn)
+    return header
+
+
 def _top_gap():
     try:
         return int(Window.height * 0.03)
@@ -113,7 +130,7 @@ class WorkshopScreen(Screen):
         W = max(1.0, float(Window.width or 1))
         rail_frac = max(0.05, min(0.9, 250.0 / W))
         self.rail_block = LayoutBlock('workshop', 'rail',
-                                      {'x': 0.0, 'y': 0.0, 'w': rail_frac, 'h': 1.0, 's': 1.0})
+                                      {'x': 0.0736, 'y': 0.0276, 'w': rail_frac, 'h': 1.0, 's': 1.0})
         self.rail_block.set_content(rail)
         self.section_block = LayoutBlock('workshop.home', 'section',
                                          {'x': rail_frac, 'y': 0.0, 'w': 1.0 - rail_frac,
@@ -585,25 +602,17 @@ class EvidenceEditorPanel(BoxLayout):
         self._tags = tags_for(case.location_set) or ['Custom']
         self._suspect_names = list(dict.fromkeys([s.name for s in case.suspects.values()] + ['Unknown']))
 
-        left = BoxLayout(orientation='vertical', size_hint_x=0.34, spacing=6)
-        header = BoxLayout(orientation='horizontal', size_hint_y=None, height=60)
-        hdr_lbl = Label(text='EVIDENCE', font_name=_font(), font_size='19sp', color=(1, 0, 0, 1),
-                        halign='left', valign='middle')
-        hdr_lbl.bind(size=lambda inst, size: setattr(inst, 'text_size', (size[0], size[1])))
-        header.add_widget(hdr_lbl)
-        add_btn = Button(text='[+]', font_name=_font(), font_size='18sp', size_hint_x=None, width=64,
-                         background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1))
-        add_btn.bind(on_press=self._add_item)
-        header.add_widget(add_btn)
+        left = BoxLayout(orientation='vertical', size_hint_x=0.34, spacing=8)
+        header = _make_header('EVIDENCE', self._add_item)
         self.layout_blocks = [('header', header)]
 
-        self.list_box = BoxLayout(orientation='vertical', spacing=2, size_hint_y=None)
+        self.list_box = BoxLayout(orientation='vertical', spacing=4, size_hint_y=None)
         self.list_box.bind(minimum_height=self.list_box.setter('height'))
         scroll = ScrollView(size_hint=(1, 1))
         scroll.add_widget(self.list_box)
         left.add_widget(scroll)
 
-        right = BoxLayout(orientation='vertical', spacing=6, padding=[10, 0, 0, 0], size_hint_y=None)
+        right = BoxLayout(orientation='vertical', spacing=10, padding=[14, 6, 0, 0], size_hint_y=None)
         right.bind(minimum_height=right.setter('height'))
         right_scroll = ScrollView(size_hint=(1, 1))
         right_scroll.add_widget(right)
@@ -784,16 +793,8 @@ class CoercionEditorPanel(BoxLayout):
         self.case = case
         self.selected_idx = 0 if case.coercion_rules else None
 
-        left = BoxLayout(orientation='vertical', size_hint_x=0.34, spacing=6)
-        header = BoxLayout(orientation='horizontal', size_hint_y=None, height=60)
-        hdr_lbl = Label(text='COERCION', font_name=_font(), font_size='19sp', color=(1, 0, 0, 1),
-                        halign='left', valign='middle')
-        hdr_lbl.bind(size=lambda inst, size: setattr(inst, 'text_size', (size[0], size[1])))
-        header.add_widget(hdr_lbl)
-        add_btn = Button(text='[+]', font_name=_font(), font_size='18sp', size_hint_x=None, width=64,
-                         background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1))
-        add_btn.bind(on_press=self._add_rule)
-        header.add_widget(add_btn)
+        left = BoxLayout(orientation='vertical', size_hint_x=0.34, spacing=8)
+        header = _make_header('COERCION', self._add_rule)
         self.layout_blocks = [('header', header)]
 
         self.list_box = BoxLayout(orientation='vertical', spacing=2, size_hint_y=None)
@@ -886,25 +887,17 @@ class DialogueEditorPanel(BoxLayout):
         self.case = case
         self.selected_id = case.dialogue_nodes[0].node_id if case.dialogue_nodes else None
 
-        left = BoxLayout(orientation='vertical', size_hint_x=0.34, spacing=6)
-        header = BoxLayout(orientation='horizontal', size_hint_y=None, height=60)
-        hdr_lbl = Label(text='DIALOGUE', font_name=_font(), font_size='19sp', color=(1, 0, 0, 1),
-                        halign='left', valign='middle')
-        hdr_lbl.bind(size=lambda inst, size: setattr(inst, 'text_size', (size[0], size[1])))
-        header.add_widget(hdr_lbl)
-        add_btn = Button(text='[+]', font_name=_font(), font_size='18sp', size_hint_x=None, width=64,
-                         background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1))
-        add_btn.bind(on_press=self._add_node)
-        header.add_widget(add_btn)
+        left = BoxLayout(orientation='vertical', size_hint_x=0.34, spacing=8)
+        header = _make_header('DIALOGUE', self._add_node)
         self.layout_blocks = [('header', header)]
 
-        self.list_box = BoxLayout(orientation='vertical', spacing=2, size_hint_y=None)
+        self.list_box = BoxLayout(orientation='vertical', spacing=4, size_hint_y=None)
         self.list_box.bind(minimum_height=self.list_box.setter('height'))
         scroll = ScrollView(size_hint=(1, 1))
         scroll.add_widget(self.list_box)
         left.add_widget(scroll)
 
-        right = BoxLayout(orientation='vertical', spacing=6, padding=[10, 0, 0, 0])
+        right = BoxLayout(orientation='vertical', spacing=10, padding=[14, 6, 0, 0])
         self.id_label = Label(text='-', font_name=_font(), font_size='14sp', color=(0.8, 0.8, 0.8, 1), size_hint_y=None, height=24)
         self.category_spinner = Spinner(text='introduction', values=self.CATEGORIES, font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
         self.speaker_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
@@ -992,16 +985,8 @@ class EventsEditorPanel(BoxLayout):
         self.case = case
         self.selected_id = case.special_events[0].event_id if case.special_events else None
 
-        left = BoxLayout(orientation='vertical', size_hint_x=0.34, spacing=6)
-        header = BoxLayout(orientation='horizontal', size_hint_y=None, height=60)
-        hdr_lbl = Label(text='EVENTS', font_name=_font(), font_size='19sp', color=(1, 0, 0, 1),
-                        halign='left', valign='middle')
-        hdr_lbl.bind(size=lambda inst, size: setattr(inst, 'text_size', (size[0], size[1])))
-        header.add_widget(hdr_lbl)
-        add_btn = Button(text='[+]', font_name=_font(), font_size='18sp', size_hint_x=None, width=64,
-                         background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1))
-        add_btn.bind(on_press=self._add_event)
-        header.add_widget(add_btn)
+        left = BoxLayout(orientation='vertical', size_hint_x=0.34, spacing=8)
+        header = _make_header('EVENTS', self._add_event)
         self.layout_blocks = [('header', header)]
 
         self.list_box = BoxLayout(orientation='vertical', spacing=2, size_hint_y=None)
@@ -1236,7 +1221,7 @@ class VerifyPanel(BoxLayout):
     def __init__(self, case, **kwargs):
         super().__init__(orientation='vertical', spacing=8, **kwargs)
         self.case = case
-        self.results_box = BoxLayout(orientation='vertical', spacing=4, size_hint_y=None)
+        self.results_box = BoxLayout(orientation='vertical', spacing=7, size_hint_y=None)
         self.results_box.bind(minimum_height=self.results_box.setter('height'))
         scroll = ScrollView(size_hint=(1, 1))
         scroll.add_widget(self.results_box)
@@ -1275,7 +1260,7 @@ class VerifyPanel(BoxLayout):
             lbl = Label(text=text, font_name=_font(), font_size='14sp', color=color,
                         halign='left', valign='top', size_hint_y=None)
             lbl.bind(width=lambda inst, w: setattr(inst, 'text_size', (w, None)))
-            lbl.bind(texture_size=lambda inst, size: setattr(inst, 'height', size[1] + 12))
+            lbl.bind(texture_size=lambda inst, size: setattr(inst, 'height', size[1] + 14))
             self.results_box.add_widget(lbl)
 
     def _save_verified(self, instance):
