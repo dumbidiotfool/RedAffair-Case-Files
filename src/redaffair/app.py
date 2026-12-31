@@ -1524,7 +1524,7 @@ class PaletteScreen(Screen):
         self.add_widget(self.scroll)
 
     def _build_section(self, title, key):
-        box = BoxLayout(orientation='vertical', spacing=5, size_hint_y=None, height=180)
+        box = BoxLayout(orientation='vertical', spacing=16, size_hint_y=None, height=360)
         lbl = Label(text=title, font_size='18sp', color=(1,1,1,1), size_hint_y=None, height=30)
         box.add_widget(lbl)
         r_slider = Slider(min=0, max=1, value=1, size_hint_y=None, height=40)
@@ -1888,7 +1888,7 @@ class FontPreviewScreen(Screen):
         self.b_slider = Slider(min=0, max=1, value=0, size_hint=(1, None), height=44)
         for chan, slider in (('R', self.r_slider), ('G', self.g_slider), ('B', self.b_slider)):
             slider.bind(value=self._on_color)
-            row = BoxLayout(orientation='horizontal', size_hint_y=None, height=46, spacing=12)
+            row = BoxLayout(orientation='horizontal', size_hint_y=None, height=58, spacing=12)
             chan_lbl = Label(text=chan, font_name=FONT_PATH, font_size='14sp',
                              color=(1, 0, 0, 1), size_hint_x=None, width=24)
             row.add_widget(chan_lbl)
@@ -1910,9 +1910,14 @@ class FontPreviewScreen(Screen):
         sample_text = "Aa Bb Cc 0123\n[] + > _ / - : . , ? !\nABCDEFGHIJKLMNOPQRSTUVWXYZ\nabcdefghijklmnopqrstuvwxyz"
         self.sample = Label(text=sample_text, font_name=FONT_PATH, font_size='24sp',
                             color=(1, 0, 0, 1), halign='left', valign='top')
+        try:
+            self.sample.line_height = 1.18
+        except Exception:
+            pass
         self.sample.bind(size=lambda i, s: setattr(i, 'text_size', (s[0], None)))
         self.preview.add_widget(self.sample)
         self.layout.add_widget(self.preview)
+        self.layout.add_widget(Widget(size_hint_y=None, height=18))
 
         self.special = Label(text='SPECIAL GLYPHS (Typey in-game): \u2013 \u2014 \u2019 \u2022 \u221e \u00a9 \u2026 \u00e9 \u2020',
                              font_name=FONT_PATH_TYPEY, font_size='14sp', color=(1, 0, 0, 1),
