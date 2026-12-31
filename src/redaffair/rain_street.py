@@ -128,9 +128,9 @@ class RainStreetBackground(Widget):
             w['eye2'] = Line(points=[0, 0, 0, 0], width=max(1.8, size * 0.009), cap='round')
             if kind == 'smoker':
                 w['cig_color'] = self._c(0.86, 0.83, 0.76, 0.95)
-                w['cig_line'] = Line(points=[0, 0, 0, 0], width=max(2, int(size * 0.018)), cap='round')
+                w['cig_line'] = Line(points=[0, 0, 0, 0], width=max(1.2, size * 0.010), cap='round')
                 w['cig_tip_color'] = self._c(1.0, 0.30, 0.12, 0.95)
-                w['cig_tip'] = Ellipse(pos=(0, 0), size=(size * 0.032, size * 0.032))
+                w['cig_tip'] = Ellipse(pos=(0, 0), size=(size * 0.018, size * 0.018))
         return w
 
     def _rebuild(self):
@@ -258,8 +258,8 @@ class RainStreetBackground(Widget):
         self._walkers.append(sm)
         self._smoker = {
             'x': sm_x, 'base_y': sm_base, 'size': sm_size,
-            'tip_x': sm_x + sm_size * 0.20,
-            'tip_y': sm_base + sm_size * 0.90,
+            'tip_x': sm_x + sm_size * 0.145,
+            'tip_y': sm_base + sm_size * 0.898,
             'walker': sm,
         }
         # smoke wisps
@@ -517,11 +517,13 @@ class RainStreetBackground(Widget):
 
         if kind == 'smoker':
             w['arm2'].points = [wx(0.10), wy(0.72), wx(0.15), wy(0.86)]
-            mx, my = wx(0.055), wy(0.898)
-            tx, ty = wx(0.20), wy(0.902)
+            mx, my = wx(0.055), wy(0.896)
+            tx, ty = wx(0.145), wy(0.899)
             w['cig_line'].points = [mx, my, tx, ty]
-            w['cig_tip'].pos = (tx - S * 0.016, ty - S * 0.016)
-            w['cig_tip'].size = (S * 0.032, S * 0.032)
+            w['cig_line'].width = max(1.2, S * 0.010)
+            tip_r = S * 0.009
+            w['cig_tip'].pos = (tx - tip_r, ty - tip_r)
+            w['cig_tip'].size = (tip_r * 2.0, tip_r * 2.0)
             self._smoker['tip_x'] = tx
             self._smoker['tip_y'] = ty
 
