@@ -110,11 +110,13 @@ class RainStreetBackground(Widget):
             'standing': False,
         }
         with self.canvas:
-            w['ink'] = self._c(0.01, 0.02, 0.03, 0.95)
-            w['coat'] = [Triangle(points=[0, 0, 0, 0, 0, 0]) for _ in range(15)]
+            w['ink'] = self._c(0.01, 0.02, 0.03, 1.0)
+            w['collar1'] = Triangle(points=[0, 0, 0, 0, 0, 0])
+            w['collar2'] = Triangle(points=[0, 0, 0, 0, 0, 0])
+            w['coat'] = [Triangle(points=[0, 0, 0, 0, 0, 0]) for _ in range(13)]
             w['head'] = Ellipse(pos=(0, 0), size=(size * 0.144, size * 0.144))
-            w['brim'] = Ellipse(pos=(0, 0), size=(size * 0.27, size * 0.056))
-            w['crown'] = Ellipse(pos=(0, 0), size=(size * 0.15, size * 0.085))
+            w['brim'] = [Triangle(points=[0, 0, 0, 0, 0, 0]) for _ in range(8)]
+            w['crown'] = [Triangle(points=[0, 0, 0, 0, 0, 0]) for _ in range(5)]
             w['leg1'] = Line(points=[0, 0, 0, 0], width=max(2, int(size * 0.055)), cap='round')
             w['leg2'] = Line(points=[0, 0, 0, 0], width=max(2, int(size * 0.055)), cap='round')
             w['arm2'] = Line(points=[0, 0, 0, 0], width=max(2, int(size * 0.055)), cap='round')
@@ -362,7 +364,7 @@ class RainStreetBackground(Widget):
     def _show_walker_graphics(self, w):
         ink = w.get('ink')
         if ink is not None:
-            self._set_color(ink, 0.01, 0.02, 0.03, 0.95)
+            self._set_color(ink, 0.01, 0.02, 0.03, 1.0)
         rim = w.get('rim_color')
         if rim is not None:
             r = w.get('rim', (1.0, 0.29, 0.11))
@@ -416,35 +418,74 @@ class RainStreetBackground(Widget):
             return (m * m * p0[0] + 2 * m * u * p1[0] + u * u * p2[0],
                     m * m * p0[1] + 2 * m * u * p1[1] + u * u * p2[1])
 
-        curves = [
-            ((-0.135, 0.83), (-0.17, 0.62), (-0.225 - sway, 0.20)),
-            ((-0.225 - sway, 0.20), (-0.10, 0.145), (0.02, 0.165)),
-            ((0.02, 0.165), (0.12, 0.14), (0.235 - sway, 0.19)),
-            ((0.235 - sway, 0.19), (0.17, 0.62), (0.135, 0.83)),
-            ((0.135, 0.83), (0.0, 0.88), (-0.135, 0.83)),
-        ]
-        pts = []
-        for c in curves:
-            for u in (0.0, 1.0 / 3.0, 2.0 / 3.0):
-                lx, ly = quad(c[0], c[1], c[2], u)
-                pts.append((wx(lx), wy(ly)))
-        n = len(pts)
-        ccx = sum(p[0] for p in pts) / n
-        ccy = sum(p[1] for p in pts) / n
-        for i in range(n):
-            pa = pts[i]
-            pb = pts[(i + 1) % n]
-            w['coat'][i].points = [ccx, ccy, pa[0], pa[1], pb[0], pb[1]]
+        def fill_fan(tris, local_pts):
+            world = []
+            for lx, ly in local_pts:
+                world.append((wx(lx), wy(ly)))
+            n = len(world)
+            ccx = sum(pt[0] for pt in world) / n
+            ccy = sum(pt[1] for pt in world) / n
+            for i in range(n):
+                pa = world[i]
+                pb = world[(i + 1) % n]
+                tris[i].points = [ccx, ccy, pa[0], pa[1], pb[0], pb[1]]
 
+        # Collar triangles behind duster and head
+        w['collar1'].points = [wx(-0.155), wy(0.790), wx(-0.105), wy(0.910),
+                               wx(-0.030), wy(0.800)]
+        w['collar2'].points = [wx(0.155), wy(0.790), wx(0.105), wy(0.910),
+                               wx(0.030), wy(0.800)]
+
+        # Duster coat: crisp shoulders, flared hem
+        coat_pts = [
+            (-0.145, 0.795),
+            (-0.060, 0.815),
+            (0.060, 0.815),
+            (0.145, 0.795),
+        ]
+        for u in (1.0 / 3.0, 2.0 / 3.0, 1.0):
+            coat_pts.append(quad((0.145, 0.795), (0.180, 0.600),
+                                 (0.225 - sway, 0.210), u))
+        coat_pts.extend([
+            (0.180, 0.165),
+            (0.020, 0.150),
+            (-0.160, 0.170),
+            (-0.225 - sway, 0.205),
+        ])
+        for u in (1.0 / 3.0, 2.0 / 3.0):
+            coat_pts.append(quad((-0.225 - sway, 0.205), (-0.180, 0.600),
+                                 (-0.145, 0.795), u))
+        fill_fan(w['coat'], coat_pts)
+
+        # Head
         hd = S * 0.144
         hx = wx(0.005)
         hy = wy(0.915)
         w['head'].pos = (hx - hd / 2.0, hy - hd / 2.0)
         w['head'].size = (hd, hd)
-        w['brim'].pos = (hx - S * 0.135, wy(0.955) - S * 0.028)
-        w['brim'].size = (S * 0.27, S * 0.056)
-        w['crown'].pos = (hx - S * 0.075, wy(0.955))
-        w['crown'].size = (S * 0.15, S * 0.085)
+
+        # Brim: flatter with crisp upturned tips
+        brim_pts = []
+        for c in [
+            ((-0.160, 0.952), (-0.085, 0.970), (0.005, 0.962)),
+            ((0.005, 0.962), (0.095, 0.970), (0.170, 0.952)),
+            ((0.170, 0.952), (0.105, 0.922), (0.005, 0.925)),
+            ((0.005, 0.925), (-0.095, 0.922), (-0.160, 0.952)),
+        ]:
+            brim_pts.append((c[0][0], c[0][1]))
+            brim_pts.append(quad(c[0], c[1], c[2], 0.5))
+        fill_fan(w['brim'], brim_pts)
+
+        # Crown: tapered trapezoid with flat top and sharp sides
+        crown_pts = [
+            (-0.078, 0.950),
+            (-0.058, 1.015),
+            (0.0, 1.020),
+            (0.058, 1.015),
+            (0.078, 0.950),
+        ]
+        fill_fan(w['crown'], crown_pts)
+
         ey = 0.904
         w['eye1'].points = [wx(-0.050), wy(ey + 0.010), wx(-0.014), wy(ey - 0.004)]
         w['eye2'].points = [wx(0.014), wy(ey - 0.004), wx(0.050), wy(ey + 0.010)]
@@ -482,12 +523,14 @@ class RainStreetBackground(Widget):
             self._smoker['tip_x'] = tx
             self._smoker['tip_y'] = ty
 
+        # Highlight on trailing side: right-walk -> /, left-walk -> \
+        mid = quad((-0.145, 0.795), (-0.180, 0.600), (-0.225 - sway, 0.205), 0.5)
         w['rim_line'].points = [
-            wx(0.132), wy(0.83),
-            wx(0.19), wy(0.55),
-            wx(0.225 - sway), wy(0.20),
+            wx(-0.145), wy(0.795),
+            wx(mid[0]), wy(mid[1]),
+            wx(-0.225 - sway), wy(0.205),
         ]
-        w['rim_hat'].points = [wx(-0.10), wy(0.952), wx(0.11), wy(0.952)]
+        w['rim_hat'].points = [wx(-0.076), wy(0.952), wx(0.076), wy(0.952)]
 
     def _draw_weapon(self, w, t):
         weapon = w.get('weapon')
