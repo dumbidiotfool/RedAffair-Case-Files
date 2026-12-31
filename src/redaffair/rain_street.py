@@ -107,10 +107,11 @@ class RainStreetBackground(Widget):
             'size': size, 'phase': rng.random() * math.pi * 2,
             'step': max(0.6, math.pi * speed / (2.0 * 0.22 * max(1.0, size))),
             'kind': kind, 'rim': rim, 'weapon': None, 'active': True,
+            'standing': False,
         }
         with self.canvas:
             w['ink'] = self._c(0.01, 0.02, 0.03, 0.95)
-            w['coat'] = [Triangle(points=[0, 0, 0, 0, 0, 0]) for _ in range(6)]
+            w['coat'] = [Triangle(points=[0, 0, 0, 0, 0, 0]) for _ in range(15)]
             w['head'] = Ellipse(pos=(0, 0), size=(size * 0.144, size * 0.144))
             w['brim'] = Ellipse(pos=(0, 0), size=(size * 0.27, size * 0.056))
             w['crown'] = Ellipse(pos=(0, 0), size=(size * 0.15, size * 0.085))
@@ -120,6 +121,14 @@ class RainStreetBackground(Widget):
             w['rim_color'] = self._c(rim[0], rim[1], rim[2], 0.42)
             w['rim_line'] = Line(points=[0, 0, 0, 0], width=max(1.2, size * 0.012), cap='round')
             w['rim_hat'] = Line(points=[0, 0, 0, 0], width=max(1.0, size * 0.008), cap='round')
+            w['eye_color'] = self._c(0.96, 0.94, 0.86, 0.86)
+            w['eye1'] = Line(points=[0, 0, 0, 0], width=max(1.8, size * 0.009), cap='round')
+            w['eye2'] = Line(points=[0, 0, 0, 0], width=max(1.8, size * 0.009), cap='round')
+            if kind == 'smoker':
+                w['cig_color'] = self._c(0.86, 0.83, 0.76, 0.95)
+                w['cig_line'] = Line(points=[0, 0, 0, 0], width=max(2, int(size * 0.018)), cap='round')
+                w['cig_tip_color'] = self._c(1.0, 0.30, 0.12, 0.95)
+                w['cig_tip'] = Ellipse(pos=(0, 0), size=(size * 0.032, size * 0.032))
         return w
 
     def _rebuild(self):
@@ -237,42 +246,20 @@ class RainStreetBackground(Widget):
                 pos=(cx - self._sign['eh'] * 0.18, cy - self._sign['eh'] * 0.18),
                 size=(self._sign['eh'] * 0.36, self._sign['eh'] * 0.36))
 
-        # background lounger with cigarette (stands near the middle streetlight)
+        # background smoker with cigarette (stands near the middle streetlight)
         sm_x = W * 0.44 + 26
         sm_base = horizon * 0.58
         sm_size = H * 0.135
-        sm_head_y = sm_base + sm_size * 0.96
-        mouth_x = sm_x + sm_size * 0.085
-        mouth_y = sm_head_y - sm_size * 0.015
-        tip_x = mouth_x + sm_size * 0.20
-        tip_y = mouth_y + sm_size * 0.01
+        sm = self._make_walker(rng, sm_x, 1, 0.0, sm_base, sm_size, 'smoker')
+        sm['standing'] = True
+        sm['phase'] = 0.0
+        self._walkers.append(sm)
         self._smoker = {
             'x': sm_x, 'base_y': sm_base, 'size': sm_size,
-            'tip_x': tip_x, 'tip_y': tip_y,
+            'tip_x': sm_x + sm_size * 0.20,
+            'tip_y': sm_base + sm_size * 0.90,
+            'walker': sm,
         }
-        with self.canvas:
-            self._c(0.01, 0.02, 0.03, 0.96)
-            Line(points=[sm_x, sm_base + sm_size * 0.44,
-                         sm_x, sm_base + sm_size * 0.86], width=int(sm_size * 0.20),
-                 cap='round')
-            Line(points=[sm_x - sm_size * 0.05, sm_base + sm_size * 0.44,
-                         sm_x - sm_size * 0.06, sm_base + sm_size * 0.04],
-                 width=int(sm_size * 0.06), cap='round')
-            Line(points=[sm_x + sm_size * 0.05, sm_base + sm_size * 0.44,
-                         sm_x + sm_size * 0.07, sm_base + sm_size * 0.04],
-                 width=int(sm_size * 0.06), cap='round')
-            Ellipse(pos=(sm_x - sm_size * 0.075, sm_head_y - sm_size * 0.075),
-                    size=(sm_size * 0.15, sm_size * 0.15))
-            Ellipse(pos=(sm_x - sm_size * 0.14, sm_head_y + sm_size * 0.03),
-                    size=(sm_size * 0.28, sm_size * 0.055))
-            # arm raised to cigarette
-            Line(points=[sm_x + sm_size * 0.06, sm_base + sm_size * 0.78,
-                         sm_x + sm_size * 0.15, sm_base + sm_size * 0.90],
-                 width=int(sm_size * 0.05), cap='round')
-            self._c(0.85, 0.82, 0.76, 0.95)
-            Line(points=[mouth_x, mouth_y, tip_x, tip_y], width=2.2)
-            self._c(1.0, 0.25, 0.10, 0.95)
-            Ellipse(pos=(tip_x - 2.5, tip_y - 2.5), size=(5, 5))
         # smoke wisps
         for i in range(6):
             with self.canvas:
@@ -303,6 +290,7 @@ class RainStreetBackground(Widget):
         self._armed['weapon'] = None
         with self.canvas:
             self._armed['weapon_color'] = self._c(0.86, 0.89, 0.92, 0.0)
+            self._armed['weapon_tri'] = Triangle(points=[0, 0, 0, 0, 0, 0])
             self._armed['weapon_line'] = Line(points=[0, 0, 0, 0], width=3.5, cap='round')
             self._armed['weapon_color2'] = self._c(0.35, 0.35, 0.38, 0.0)
             self._armed['weapon_line2'] = Line(points=[0, 0, 0, 0], width=3.0, cap='round')
@@ -358,12 +346,18 @@ class RainStreetBackground(Widget):
             ln = w.get(key)
             if ln is not None:
                 ln.points = [0, 0, 0, 0]
+        tri = w.get('weapon_tri')
+        if tri is not None:
+            tri.points = [0, 0, 0, 0, 0, 0]
         ink = w.get('ink')
         if ink is not None:
             ink.rgba = (ink.rgba[0], ink.rgba[1], ink.rgba[2], 0.0)
         rim = w.get('rim_color')
         if rim is not None:
             rim.rgba = (rim.rgba[0], rim.rgba[1], rim.rgba[2], 0.0)
+        eye = w.get('eye_color')
+        if eye is not None:
+            eye.rgba = (eye.rgba[0], eye.rgba[1], eye.rgba[2], 0.0)
 
     def _show_walker_graphics(self, w):
         ink = w.get('ink')
@@ -373,6 +367,9 @@ class RainStreetBackground(Widget):
         if rim is not None:
             r = w.get('rim', (1.0, 0.29, 0.11))
             self._set_color(rim, r[0], r[1], r[2], 0.42)
+        eye = w.get('eye_color')
+        if eye is not None:
+            self._set_color(eye, 0.96, 0.94, 0.86, 0.86)
 
     def _spawn_armed(self, W, H, rng):
         w = self._armed
@@ -399,8 +396,14 @@ class RainStreetBackground(Widget):
         base_y = w['base_y']
         d = w['dir']
         phase = w['phase']
-        bob = abs(math.cos(phase)) * S * 0.015
-        sway = math.sin(phase * 2.0) * 0.028
+        standing = w.get('standing')
+        kind = w.get('kind')
+        if standing:
+            bob = (0.5 + 0.5 * math.sin(t * 1.5)) * S * 0.010
+            sway = math.sin(t * 0.9) * 0.014
+        else:
+            bob = abs(math.cos(phase)) * S * 0.015
+            sway = math.sin(phase * 2.0) * 0.028
 
         def wx(lx):
             return x + d * lx * S
@@ -408,33 +411,43 @@ class RainStreetBackground(Widget):
         def wy(ly):
             return base_y + bob + ly * S
 
-        verts = [
-            (0.0, 0.88),
-            (0.135, 0.83),
-            (0.19, 0.52),
-            (0.235 - sway, 0.20),
-            (0.02, 0.165),
-            (-0.225 - sway, 0.20),
-            (-0.19, 0.52),
-            (-0.135, 0.83),
+        def quad(p0, p1, p2, u):
+            m = 1.0 - u
+            return (m * m * p0[0] + 2 * m * u * p1[0] + u * u * p2[0],
+                    m * m * p0[1] + 2 * m * u * p1[1] + u * u * p2[1])
+
+        curves = [
+            ((-0.135, 0.83), (-0.17, 0.62), (-0.225 - sway, 0.20)),
+            ((-0.225 - sway, 0.20), (-0.10, 0.145), (0.02, 0.165)),
+            ((0.02, 0.165), (0.12, 0.14), (0.235 - sway, 0.19)),
+            ((0.235 - sway, 0.19), (0.17, 0.62), (0.135, 0.83)),
+            ((0.135, 0.83), (0.0, 0.88), (-0.135, 0.83)),
         ]
-        p0 = (wx(verts[0][0]), wy(verts[0][1]))
-        for i in range(6):
-            a = verts[i + 1]
-            b = verts[(i + 2) % 8]
-            pa = (wx(a[0]), wy(a[1]))
-            pb = (wx(b[0]), wy(b[1]))
-            w['coat'][i].points = [p0[0], p0[1], pa[0], pa[1], pb[0], pb[1]]
+        pts = []
+        for c in curves:
+            for u in (0.0, 1.0 / 3.0, 2.0 / 3.0):
+                lx, ly = quad(c[0], c[1], c[2], u)
+                pts.append((wx(lx), wy(ly)))
+        n = len(pts)
+        ccx = sum(p[0] for p in pts) / n
+        ccy = sum(p[1] for p in pts) / n
+        for i in range(n):
+            pa = pts[i]
+            pb = pts[(i + 1) % n]
+            w['coat'][i].points = [ccx, ccy, pa[0], pa[1], pb[0], pb[1]]
 
         hd = S * 0.144
-        cx = wx(0.005)
-        cy = wy(0.915)
-        w['head'].pos = (cx - hd / 2.0, cy - hd / 2.0)
+        hx = wx(0.005)
+        hy = wy(0.915)
+        w['head'].pos = (hx - hd / 2.0, hy - hd / 2.0)
         w['head'].size = (hd, hd)
-        w['brim'].pos = (cx - S * 0.135, wy(0.955) - S * 0.028)
+        w['brim'].pos = (hx - S * 0.135, wy(0.955) - S * 0.028)
         w['brim'].size = (S * 0.27, S * 0.056)
-        w['crown'].pos = (cx - S * 0.075, wy(0.955))
+        w['crown'].pos = (hx - S * 0.075, wy(0.955))
         w['crown'].size = (S * 0.15, S * 0.085)
+        ey = 0.904
+        w['eye1'].points = [wx(-0.050), wy(ey + 0.010), wx(-0.014), wy(ey - 0.004)]
+        w['eye2'].points = [wx(0.014), wy(ey - 0.004), wx(0.050), wy(ey + 0.010)]
 
         amp = S * 0.22
 
@@ -449,11 +462,25 @@ class RainStreetBackground(Widget):
                 lift = math.sin(math.pi * u) * S * 0.08
             return rel, lift
 
-        rel1, lift1 = foot_offset(phase)
-        rel2, lift2 = foot_offset(phase + math.pi)
         hip_leg = base_y + S * 0.25 + bob
-        w['leg1'].points = [wx(-0.07), hip_leg, x + d * rel1, base_y + bob + lift1]
-        w['leg2'].points = [wx(0.07), hip_leg, x + d * rel2, base_y + bob + lift2]
+        if standing:
+            w['leg1'].points = [wx(-0.07), hip_leg, wx(-0.075), base_y + bob]
+            w['leg2'].points = [wx(0.07), hip_leg, wx(0.075), base_y + bob]
+        else:
+            rel1, lift1 = foot_offset(phase)
+            rel2, lift2 = foot_offset(phase + math.pi)
+            w['leg1'].points = [wx(-0.07), hip_leg, x + d * rel1, base_y + bob + lift1]
+            w['leg2'].points = [wx(0.07), hip_leg, x + d * rel2, base_y + bob + lift2]
+
+        if kind == 'smoker':
+            w['arm2'].points = [wx(0.10), wy(0.72), wx(0.15), wy(0.86)]
+            mx, my = wx(0.055), wy(0.898)
+            tx, ty = wx(0.20), wy(0.902)
+            w['cig_line'].points = [mx, my, tx, ty]
+            w['cig_tip'].pos = (tx - S * 0.016, ty - S * 0.016)
+            w['cig_tip'].size = (S * 0.032, S * 0.032)
+            self._smoker['tip_x'] = tx
+            self._smoker['tip_y'] = ty
 
         w['rim_line'].points = [
             wx(0.132), wy(0.83),
@@ -474,39 +501,57 @@ class RainStreetBackground(Widget):
         bob = abs(math.cos(w['phase'])) * S * 0.015
         hand_x = x + d * S * 0.22
         hand_y = base_y + S * 0.56 + bob
-        # weapon hand arm
         w['arm2'].points = [x + d * S * 0.10, base_y + S * 0.78 + bob,
                             hand_x, hand_y]
-        d = w['dir']
+        tri = w.get('weapon_tri')
+        if tri is not None:
+            tri.points = [0, 0, 0, 0, 0, 0]
+        w['weapon_line'].points = [0, 0, 0, 0]
+        w['weapon_line2'].points = [0, 0, 0, 0]
+
+        def wedge(ax, ay, bx, by, half_w):
+            dx = bx - ax
+            dy = by - ay
+            ln = math.hypot(dx, dy) or 1.0
+            nx = -dy / ln * half_w
+            ny = dx / ln * half_w
+            tri.points = [bx, by, ax + nx, ay + ny, ax - nx, ay - ny]
+
         if weapon == 'knife':
-            self._set_color(w['weapon_color'], 0.9, 0.93, 0.97, 0.95)
-            w['weapon_line'].width = 3.2
-            w['weapon_line'].points = [hand_x, hand_y,
-                                       hand_x + d * S * 0.11, hand_y + S * 0.02]
-            w['weapon_line2'].points = [0, 0, 0, 0]
-            self._set_color(w['weapon_color2'], 0.9, 0.93, 0.97, 0.0)
+            self._set_color(w['weapon_color'], 0.90, 0.93, 0.97, 0.95)
+            self._set_color(w['weapon_color2'], 0.24, 0.21, 0.19, 0.95)
+            w['weapon_line2'].width = max(2, S * 0.026)
+            w['weapon_line2'].points = [hand_x - d * S * 0.035, hand_y - S * 0.010,
+                                        hand_x + d * S * 0.020, hand_y + S * 0.006]
+            tip_x = hand_x + d * S * 0.130
+            tip_y = hand_y + S * 0.012
+            wedge(hand_x + d * S * 0.020, hand_y + S * 0.005, tip_x, tip_y, S * 0.022)
+            w['weapon_line'].width = max(1.5, S * 0.010)
+            w['weapon_line'].points = [hand_x + d * S * 0.025, hand_y + S * 0.006,
+                                       tip_x, tip_y]
         elif weapon == 'gun':
-            self._set_color(w['weapon_color'], 0.18, 0.18, 0.20, 0.95)
-            w['weapon_line'].width = 4.2
-            w['weapon_line'].points = [hand_x, hand_y + S * 0.02,
-                                       hand_x + d * S * 0.20, hand_y + S * 0.03]
-            self._set_color(w['weapon_color2'], 0.18, 0.18, 0.20, 0.95)
-            w['weapon_line2'].width = 3.4
-            w['weapon_line2'].points = [hand_x, hand_y, hand_x, hand_y - S * 0.07]
+            self._set_color(w['weapon_color'], 0.60, 0.66, 0.74, 0.96)
+            self._set_color(w['weapon_color2'], 0.22, 0.24, 0.28, 0.96)
+            w['weapon_line'].width = max(3, S * 0.036)
+            w['weapon_line'].points = [hand_x, hand_y + S * 0.015,
+                                       hand_x + d * S * 0.150, hand_y + S * 0.025]
+            w['weapon_line2'].width = max(3, S * 0.036)
+            w['weapon_line2'].points = [hand_x, hand_y,
+                                        hand_x - d * S * 0.020, hand_y - S * 0.105]
         elif weapon == 'pipe':
-            self._set_color(w['weapon_color'], 0.72, 0.74, 0.76, 0.95)
-            w['weapon_line'].width = 4.0
+            self._set_color(w['weapon_color'], 0.72, 0.75, 0.78, 0.95)
+            self._set_color(w['weapon_color2'], 0.72, 0.75, 0.78, 0.0)
+            w['weapon_line'].width = max(3, S * 0.028)
             w['weapon_line'].points = [hand_x, hand_y,
-                                       hand_x + d * S * 0.56, hand_y - S * 0.08]
-            self._set_color(w['weapon_color2'], 0.72, 0.74, 0.76, 0.0)
-            w['weapon_line2'].points = [0, 0, 0, 0]
+                                       hand_x + d * S * 0.270, hand_y - S * 0.040]
         else:  # bat
             self._set_color(w['weapon_color'], 0.52, 0.36, 0.20, 0.95)
-            w['weapon_line'].width = 5.0
-            w['weapon_line'].points = [hand_x, hand_y,
-                                       hand_x + d * S * 0.46, hand_y + S * 0.10]
-            self._set_color(w['weapon_color2'], 0.52, 0.36, 0.20, 0.0)
-            w['weapon_line2'].points = [0, 0, 0, 0]
+            self._set_color(w['weapon_color2'], 0.30, 0.20, 0.12, 0.95)
+            w['weapon_line2'].width = max(2, S * 0.026)
+            w['weapon_line2'].points = [hand_x - d * S * 0.030, hand_y - S * 0.006,
+                                        hand_x + d * S * 0.030, hand_y + S * 0.006]
+            wedge(hand_x + d * S * 0.030, hand_y + S * 0.006,
+                  hand_x + d * S * 0.300, hand_y + S * 0.060, S * 0.030)
         w['weapon_color'].rgba = (w['weapon_color'].rgba[0],
                                   w['weapon_color'].rgba[1],
                                   w['weapon_color'].rgba[2], 0.95)
@@ -558,19 +603,20 @@ class RainStreetBackground(Widget):
                     xx = tip_x + math.sin(u * 9.0 + t * 1.4 + i * 1.3) * (3.0 + 16.0 * u)
                     pts.extend((xx, yy))
                 puff['line'].points = pts
-                alpha = 0.30 * math.sin(math.pi * prog) * (1.0 - 0.5 * prog)
+                alpha = 0.48 * math.sin(math.pi * prog) * (1.0 - 0.45 * prog)
                 self._set_color(puff['color'], 0.72, 0.76, 0.80, max(0.0, alpha))
 
         # walkers
         ws = self._walk_scale
         for w in self._walkers:
-            w['x'] += w['dir'] * w['speed'] * ws * dt
-            w['phase'] += dt * w['step'] * ws
-            S = w['size']
-            if w['dir'] > 0 and w['x'] - S * 0.4 > W + 30:
-                w['x'] = -S * 0.4 - 30
-            elif w['dir'] < 0 and w['x'] + S * 0.4 < -30:
-                w['x'] = W + S * 0.4 + 30
+            if not w.get('standing'):
+                w['x'] += w['dir'] * w['speed'] * ws * dt
+                w['phase'] += dt * w['step'] * ws
+                S = w['size']
+                if w['dir'] > 0 and w['x'] - S * 0.4 > W + 30:
+                    w['x'] = -S * 0.4 - 30
+                elif w['dir'] < 0 and w['x'] + S * 0.4 < -30:
+                    w['x'] = W + S * 0.4 + 30
             self._draw_walker(w, t)
 
         # armed passerby
