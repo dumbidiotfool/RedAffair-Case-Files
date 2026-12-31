@@ -263,6 +263,8 @@ class RainStreetBackground(Widget):
             'walker': sm,
         }
         # smoke wisps
+        tip_x = self._smoker['tip_x']
+        tip_y = self._smoker['tip_y']
         for i in range(6):
             with self.canvas:
                 c = self._c(0.72, 0.75, 0.78, 0.0)
