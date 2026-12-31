@@ -400,7 +400,7 @@ class RainStreetBackground(Widget):
         d = w['dir']
         phase = w['phase']
         bob = abs(math.cos(phase)) * S * 0.015
-        sway = math.sin(phase * 2.0) * S * 0.028
+        sway = math.sin(phase * 2.0) * 0.028
 
         def wx(lx):
             return x + d * lx * S
