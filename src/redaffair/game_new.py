@@ -204,7 +204,7 @@ def play_case(case_id):
             return
         t = (text or "").strip().lower()
         for iid, item in items.items():
-            if t in (iid.lower(), (item.display_name or "").lower()) or t in [a.lower() for a in getattr(item, "aliases", [])]:
+            if t in (iid.lower(), (item.display_name or "").lower()):
                 print(item.prose or item.display_name)
                 return
         print("You give it a good look over. Nothing more to learn from that.")

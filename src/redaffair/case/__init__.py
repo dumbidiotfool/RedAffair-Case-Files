@@ -1,4 +1,4 @@
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass, field, asdict, fields
 from typing import Dict, List, Any, Optional
 
 
@@ -93,7 +93,6 @@ class InvestigationItem:
     exonerates: List[str] = field(default_factory=list)
     misleading: bool = False
     incriminating: bool = False
-    aliases: List[str] = field(default_factory=list)
 
     def get(self, key, default=None):
         return getattr(self, key, default)
@@ -213,12 +212,16 @@ class Case:
         d = dict(d)
         d.pop("schema_version", None)
 
-        suspects = {k: Suspect(**v) for k, v in d.get("suspects", {}).items()}
-        locations = {k: Location(**v) for k, v in d.get("locations", {}).items()}
-        items = {k: InvestigationItem(**v) for k, v in d.get("items", {}).items()}
-        coercion_rules = [CoercionRule(**v) for v in d.get("coercion_rules", [])]
-        special_events = [SpecialEvent(**v) for v in d.get("special_events", [])]
-        dialogue_nodes = [DialogueNode(**v) for v in d.get("dialogue_nodes", [])]
+        def _build(cls_, raw):
+            allowed = {f.name for f in fields(cls_)}
+            return cls_(**{k: val for k, val in raw.items() if k in allowed})
+
+        suspects = {k: _build(Suspect, v) for k, v in d.get("suspects", {}).items()}
+        locations = {k: _build(Location, v) for k, v in d.get("locations", {}).items()}
+        items = {k: _build(InvestigationItem, v) for k, v in d.get("items", {}).items()}
+        coercion_rules = [_build(CoercionRule, v) for v in d.get("coercion_rules", [])]
+        special_events = [_build(SpecialEvent, v) for v in d.get("special_events", [])]
+        dialogue_nodes = [_build(DialogueNode, v) for v in d.get("dialogue_nodes", [])]
         victim_raw = d.get("victim")
         victim = Victim(**victim_raw) if victim_raw else None
 
@@ -271,8 +274,6 @@ class Case:
             self.EVIDENCE_DESCRIPTIONS[item_id] = short
             self.EVIDENCE_IMPLICATION[item_id] = (list(item.implicates), list(item.exonerates))
             self.EVIDENCE_ALIASES[item.display_name.lower()] = item_id
-            for alias in item.aliases:
-                self.EVIDENCE_ALIASES[alias.lower()] = item_id
             if item.item_type != "clue" and (item.implicates or item.incriminating):
                 self.incriminating.add(item_id)
 
