@@ -108,8 +108,9 @@ RETIRED_AS_KILLER = {
     "thatcher": ["classic"]
 }
 
-# Canonical metadata for pre-made cast members: ages are fixed and cannot be
-# changed in the Workshop; roles/relations are canonical defaults.
+# PROVISIONAL metadata for pre-made cast members — replace from
+# /sdcard/AIDS/RACF/AGERELATIONS.md once filled out. Ages stay locked in the
+# Workshop; roles/relations are canonical defaults.
 CANONICAL = {
     # Legacy (Diner)
     "marcus":    {"age": 34, "role": "Contractor", "relation": ""},

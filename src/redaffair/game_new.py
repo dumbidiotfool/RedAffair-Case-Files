@@ -35,21 +35,26 @@ def _load_case(case_id):
         from .case import load_case
         case = load_case(case_id)
     case.rebuild_flat_evidence()
-    if not case.locations:
-        rooms = []
-        if case.location_set in LOCATION_SETS:
-            rooms = list(LOCATION_SETS[case.location_set]["rooms"])
-        if not rooms:
-            rooms = ["scene"]
-        from .case import Location
-        for room in rooms:
+    from .case import Location
+    rooms = []
+    if case.location_set in LOCATION_SETS:
+        rooms = list(LOCATION_SETS[case.location_set]["rooms"])
+    if not rooms:
+        rooms = list(case.locations.keys()) or ["scene"]
+    for room in rooms:
+        if room not in case.locations:
             case.locations[room] = Location(desc=f"THE {room.upper()}.")
-        if rooms:
-            for key, sus in case.suspects.items():
-                target = getattr(sus, "room_assignment", "") or rooms[0]
-                if target not in case.locations:
-                    target = rooms[0]
+    first_room = rooms[0]
+    for key, sus in case.suspects.items():
+        target = (getattr(sus, "room_assignment", "") or "").strip()
+        if target in case.locations:
+            for rname, loc in case.locations.items():
+                if rname != target and key in loc.suspects:
+                    loc.suspects.remove(key)
+            if key not in case.locations[target].suspects:
                 case.locations[target].suspects.append(key)
+        elif not any(key in loc.suspects for loc in case.locations.values()):
+            case.locations[first_room].suspects.append(key)
     return case
 
 
@@ -86,6 +91,7 @@ def play_case(case_id):
     clues = set()
     fired = set()
     age_chance = {k: random.randint(11, 99) for k in suspects}
+    age_room_cache = {}
     hidden_walkons = set()
     for key, sus in suspects.items():
         if getattr(sus, "walk_on", False):
@@ -155,10 +161,15 @@ def play_case(case_id):
             if getattr(sus, "role", ""):
                 line += f" Role: {sus.role}."
             print(line)
-            # Age line has an 11-99% chance of riding along with the room intro.
+            if getattr(sus, "description", ""):
+                print(sus.description)
+            # Age inclusion is rolled once per room and then cached for future visits.
             if getattr(sus, "age", 0):
-                chance = age_chance.get(key, 50)
-                if random.random() * 100.0 < chance:
+                cache_key = (current, key)
+                if cache_key not in age_room_cache:
+                    chance = age_chance.get(key, 50)
+                    age_room_cache[cache_key] = (random.random() * 100.0 < chance)
+                if age_room_cache[cache_key]:
                     win = age_window(sus)
                     if win:
                         print(f"They look to be about the age of {win}.")
