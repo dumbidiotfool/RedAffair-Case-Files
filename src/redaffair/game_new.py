@@ -25,7 +25,7 @@ def _age_window(age):
 
 def _load_case(case_id):
     from .case import Case
-    from .case.location_sets import LOCATION_SETS
+    from .case.location_sets import LOCATION_SETS, room_display as _room_display
     if case_id in ("verified_workshop", "workshop") or active_case_path:
         path = Path(active_case_path) if active_case_path else None
         if path is None or not path.exists():
@@ -43,7 +43,7 @@ def _load_case(case_id):
         rooms = list(case.locations.keys()) or ["scene"]
     for room in rooms:
         if room not in case.locations:
-            case.locations[room] = Location(desc=f"THE {room.upper()}.")
+            case.locations[room] = Location(desc=f"{_room_display(room).upper()}.")
     first_room = rooms[0]
     for key, sus in case.suspects.items():
         target = (getattr(sus, "room_assignment", "") or "").strip()
@@ -84,10 +84,12 @@ def play_case(case_id):
     def age_window(s):
         return _age_window(getattr(s, "age", 0))
 
-    def location_list():
-        return list(locations.keys())
+    from .case.location_sets import room_display
 
-    current = location_list()[0] if locations else "scene"
+    def location_list():
+        return [room_display(r) for r in locations.keys()]
+
+    current = next(iter(locations.keys()), "scene")
     clues = set()
     fired = set()
     age_chance = {k: random.randint(11, 99) for k in suspects}
@@ -277,8 +279,9 @@ def play_case(case_id):
             print("Where do you want to go? " + ", ".join(location_list()))
             return
         target = None
+        low = room.strip().lower()
         for r in locations:
-            if r.lower() == room.lower():
+            if r.lower() == low or room_display(r).lower() == low or room_display(r).lower().removeprefix("the ") == low:
                 target = r
                 break
         if target is None:

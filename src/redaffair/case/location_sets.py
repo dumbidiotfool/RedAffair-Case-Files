@@ -93,6 +93,19 @@ ROOM_SPOTS = {
     "security_hub": {"areas": ["desk", "armory", "monitor wall", "holding"], "objects": ["badge reader", "monitor", "weapon rack", "case file"]},
 }
 
+ROOM_DISPLAY_OVERRIDES = {
+    "casino_lounge": "The Casino",
+    "dining": "The Dining Room",
+    "cabins": "The Cabins",
+}
+
+
+def room_display(room):
+    if room in ROOM_DISPLAY_OVERRIDES:
+        return ROOM_DISPLAY_OVERRIDES[room]
+    return "The " + str(room).replace("_", " ").title()
+
+
 def rooms_for(location_set):
     entry = LOCATION_SETS.get(location_set)
     if entry:

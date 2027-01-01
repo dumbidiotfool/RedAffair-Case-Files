@@ -1919,7 +1919,7 @@ class FontPreviewScreen(Screen):
             Color(0.03, 0.03, 0.03, 1)
             self.preview_bg = Rectangle(size=self.preview.size, pos=self.preview.pos)
         self.preview.bind(size=self._update_preview_bg, pos=self._update_preview_bg)
-        sample_text = "Aa Bb Cc 0123\n[] + > _ / - : . , ? !\nABCDEFGHIJKLMNOPQRSTUVWXYZ\nabcdefghijklmnopqrstuvwxyz"
+        sample_text = "Aa Bb Cc 0123\n[] + > _ / - : . , ? ! \u251c \u2500 \u2502 \u2022\nABCDEFGHIJKLMNOPQRSTUVWXYZ\nabcdefghijklmnopqrstuvwxyz"
         self.sample = Label(text=sample_text, font_name=FONT_PATH, font_size='24sp',
                             color=(1, 0, 0, 1), halign='left', valign='top')
         try:

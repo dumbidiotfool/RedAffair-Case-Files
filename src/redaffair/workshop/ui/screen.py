@@ -17,7 +17,7 @@ from kivy.uix.floatlayout import FloatLayout
 
 from ...layout import LayoutBlock, register
 from ...case import load_case, Case, Suspect, Victim, Location, InvestigationItem, CoercionRule, SpecialEvent, DialogueNode
-from ...case.location_sets import LOCATION_SETS, rooms_for, tags_for, areas_for, objects_for, SPOT_TYPES
+from ...case.location_sets import LOCATION_SETS, rooms_for, tags_for, areas_for, objects_for, SPOT_TYPES, room_display
 from ...case.cast import LEGACY, EXTENDED
 from ..verifier import verify_gates, validate_import
 
@@ -414,7 +414,7 @@ class CastEditorPanel(BoxLayout):
         self.est_spinner = Spinner(text=pool_names[0] if pool_names else '', values=pool_names, font_name=_font(), font_size='16sp', size_hint_y=None, height=56)
         self.est_spinner.bind(text=self._on_established)
         self.name_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=56)
-        room_opts = ['(Unassigned)'] + list(rooms_for(case.location_set))
+        room_opts = ['(Unassigned)'] + [room_display(r) for r in rooms_for(case.location_set)]
         self.room_spinner = Spinner(text='(Unassigned)', values=room_opts, font_name=_font(), font_size='16sp', size_hint_y=None, height=56)
         self.role_spinner = Spinner(text='Stranger', values=self.ROLE_OPTIONS, font_name=_font(), font_size='16sp', size_hint_y=None, height=56)
         self.role_spinner.bind(text=self._on_role)
@@ -579,6 +579,8 @@ class CastEditorPanel(BoxLayout):
         age = getattr(sus, "age", 0) or 0
         self.age_input.text = str(age)
         ra = getattr(sus, 'room_assignment', '') or '(Unassigned)'
+        if ra != '(Unassigned)':
+            ra = room_display(ra)
         if ra not in self.room_spinner.values:
             ra = '(Unassigned)'
         self.room_spinner.text = ra
@@ -670,6 +672,11 @@ class CastEditorPanel(BoxLayout):
         sus.walk_on = self.walkon_toggle.state == 'down'
         sus.walk_on_trigger = self.walkon_trigger_spinner.text if sus.walk_on else ''
         room = self.room_spinner.text
+        if room != '(Unassigned)':
+            for r in rooms_for(self.case.location_set):
+                if room_display(r) == room:
+                    room = r
+                    break
         sus.room_assignment = '' if room == '(Unassigned)' else room
         sync_cast_room(self.case, self.selected_key, sus.room_assignment)
         self._sync_walkon_event(self.selected_key, sus)
@@ -797,6 +804,7 @@ class LocationEditorPanel(BoxLayout):
         self.case = case
         self._current_room = None
         self._loading = False
+        self._display_to_slug = {}
 
         self.add_widget(Label(text='LOCATION SET', font_name=_font(), font_size='16sp', color=(1, 0, 0, 1), size_hint_y=None, height=36, halign='left'))
         names = [k.replace('_', ' ').title() for k in LOCATION_SETS.keys()]
@@ -828,6 +836,14 @@ class LocationEditorPanel(BoxLayout):
                             size_hint_y=None, height=36, halign='left', valign='middle')
         self.status.bind(size=lambda i, s: setattr(i, 'text_size', (s[0], s[1])))
         self.add_widget(self.status)
+
+        self.add_widget(Label(text='SAVED ROOMS', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.saved_box = BoxLayout(orientation='vertical', spacing=4, size_hint_y=None)
+        self.saved_box.bind(minimum_height=self.saved_box.setter('height'))
+        saved_scroll = ScrollView(size_hint=(1, 1), do_scroll_x=False)
+        saved_scroll.add_widget(self.saved_box)
+        self.add_widget(saved_scroll)
+
         self._refresh_rooms()
 
     def _ensure_locations(self):
@@ -843,11 +859,12 @@ class LocationEditorPanel(BoxLayout):
         rooms = self._ensure_locations()
         keep = self._current_room
         self._loading = True
-        self.room_spinner.values = rooms if rooms else ['']
+        self._display_to_slug = {room_display(r): r for r in rooms}
+        self.room_spinner.values = list(self._display_to_slug.keys()) if rooms else ['']
         if keep in rooms:
-            self.room_spinner.text = keep
+            self.room_spinner.text = room_display(keep)
         elif rooms:
-            self.room_spinner.text = rooms[0]
+            self.room_spinner.text = room_display(rooms[0])
         else:
             self.room_spinner.text = ''
         self._loading = False
@@ -872,12 +889,14 @@ class LocationEditorPanel(BoxLayout):
     def _on_room(self, spinner, text):
         if self._loading:
             return
-        if self._current_room and self._current_room != text:
+        room = self._display_to_slug.get(text, text)
+        if self._current_room and self._current_room != room:
             self._save_current_desc()
-        self._current_room = text or None
+        self._current_room = room or None
         loc = self.case.locations.get(self._current_room)
         self.prose_input.text = loc.desc if loc else ''
         self._refresh_assigned()
+        self._refresh_saved()
 
     def _refresh_assigned(self):
         room = self._current_room
@@ -888,10 +907,39 @@ class LocationEditorPanel(BoxLayout):
                      if k in self.case.suspects]
         self.assigned_label.text = 'ASSIGNED CAST: ' + (', '.join(names) if names else '(none)')
 
+    def _refresh_saved(self):
+        self.saved_box.clear_widgets()
+        for room, loc in self.case.locations.items():
+            if not (loc.desc or '').strip():
+                continue
+            row = BoxLayout(orientation='horizontal', spacing=8, size_hint_y=None, height=46)
+            lbl = Label(text=f'Room Saved: {room_display(room)}', font_name=_font(), font_size='14sp',
+                        color=(0.9, 0.88, 0.82, 1), halign='left', valign='middle')
+            lbl.bind(size=lambda inst, size: setattr(inst, 'text_size', (size[0], size[1])))
+            edit_btn = Button(text='[edit]', font_name=_font(), font_size='14sp', size_hint_x=None, width=90,
+                              background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1))
+            edit_btn.bind(on_press=lambda inst, r=room: self._edit_room(r))
+            row.add_widget(lbl)
+            row.add_widget(edit_btn)
+            self.saved_box.add_widget(row)
+
+    def _edit_room(self, room):
+        if room not in self.case.locations:
+            return
+        self._save_current_desc()
+        self._current_room = room
+        self.prose_input.text = self.case.locations[room].desc or ''
+        self._loading = True
+        self.room_spinner.text = room_display(room)
+        self._loading = False
+        self._refresh_assigned()
+        self._refresh_saved()
+
     def _save_room(self, instance):
         self._save_current_desc()
-        self.status.text = f"Saved room: {self._current_room}"
+        self.status.text = f"Room Saved: {room_display(self._current_room)}" if self._current_room else ''
         self._refresh_assigned()
+        self._refresh_saved()
 
 
 class MultiSelectField(BoxLayout):
@@ -1026,8 +1074,8 @@ class EvidenceEditorPanel(BoxLayout):
 
     def _refresh_rooms(self):
         old_value = self._room_value()
-        options = list(self._rooms)
-        mapping = {r: r for r in self._rooms}
+        options = [room_display(r) for r in self._rooms]
+        mapping = {room_display(r): r for r in self._rooms}
         if self.type_spinner.text in ('alibi', 'motive'):
             for key, sus in self.case.suspects.items():
                 label = f"CAST: {sus.name}"
