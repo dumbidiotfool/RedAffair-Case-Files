@@ -22,6 +22,8 @@ jobs:
       uses: astral-sh/setup-uv@v6
       with:
         python-version: "3.13"
+    - name: Relax uv wheel filename check
+      run: echo "UV_SKIP_WHEEL_FILENAME_CHECK=1" >> $GITHUB_ENV
     - name: Install committed debug keystore
       run: |
         mkdir -p ~/.android
