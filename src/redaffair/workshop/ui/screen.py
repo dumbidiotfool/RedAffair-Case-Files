@@ -14,6 +14,7 @@ from kivy.uix.togglebutton import ToggleButton
 from kivy.graphics import Color, Rectangle
 from kivy.core.window import Window
 from kivy.uix.floatlayout import FloatLayout
+from kivy.uix.widget import Widget
 
 from ...layout import LayoutBlock, register
 from ...case import load_case, Case, Suspect, Victim, Location, InvestigationItem, CoercionRule, SpecialEvent, DialogueNode
@@ -549,7 +550,7 @@ class CastEditorPanel(BoxLayout):
     def _refresh_list(self):
         self.list_box.clear_widgets()
         for key, sus in self.case.suspects.items():
-            label = sus.name
+            label = ((sus.name or key).split() or [key])[0]
             if key == self.case.killer_key:
                 label += " [KILLER]"
             if getattr(sus, "walk_on", False):
@@ -1050,13 +1051,13 @@ class EvidenceEditorPanel(BoxLayout):
         right_scroll = ScrollView(size_hint=(1, 1))
         right_scroll.add_widget(right)
 
-        self.id_label = Label(text='-', font_name=_font(), font_size='14sp', color=(0.8, 0.8, 0.8, 1), size_hint_y=None, height=24)
+        self.id_label = Label(text='-', font_name=_font(), font_size='14sp', color=(0.8, 0.8, 0.8, 1), size_hint_y=None, height=34)
         self.display_input = _StableInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
         self.type_spinner = Spinner(text='evidence', values=['evidence', 'clue', 'alibi', 'motive'], font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
         self.category_spinner = Spinner(text=self._tags[0], values=self._tags, font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
         self.prose_input = _StableInput(font_name=_font(), font_size='16sp', multiline=True, size_hint_y=None, height=120)
         self.room_spinner = Spinner(text='', values=[], font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
-        self.spot_type_spinner = Spinner(text='object', values=SPOT_TYPES, font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
+        self.spot_type_spinner = Spinner(text='object', values=['object', 'area'], font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
         self.spot_spinner = Spinner(text='', values=[''], font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
         self.acquisition_spinner = Spinner(text='examine', values=['search', 'examine', 'take', 'body_search', 'coercion', 'container_open', 'ask'], font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
         self.implicates_field = MultiSelectField('IMPLICATES', options=self._suspect_names, on_change=self._cross_changed)
@@ -1068,9 +1069,10 @@ class EvidenceEditorPanel(BoxLayout):
         self.type_spinner.bind(text=self._on_type)
         self.spot_type_spinner.bind(text=self._on_spot_type)
 
-        right.add_widget(Label(text='ITEM ID', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(Label(text='ITEM ID', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=30))
         right.add_widget(self.id_label)
-        right.add_widget(Label(text='DISPLAY NAME', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(Widget(size_hint_y=None, height=18))
+        right.add_widget(Label(text='DISPLAY NAME', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=30))
         right.add_widget(self.display_input)
         right.add_widget(Label(text='TYPE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
         right.add_widget(self.type_spinner)
@@ -1152,16 +1154,14 @@ class EvidenceEditorPanel(BoxLayout):
     def _refresh_rooms(self):
         old_value = self._room_value()
         self._sync_names()
-        options = [room_display(r) for r in self._rooms]
-        mapping = {room_display(r): r for r in self._rooms}
-        for key, sus in self.case.suspects.items():
-            label = f"CAST: {(sus.name or key).strip()}"
-            if label not in mapping:
-                options.append(label)
-                mapping[label] = key
+        options = [room_display(r).upper() for r in self._rooms]
+        mapping = {room_display(r).upper(): r for r in self._rooms}
+        options.append('CAST')
+        mapping['CAST'] = 'CAST'
         self._room_map = mapping
         self.room_spinner.values = options if options else ['']
         self._set_room_value(old_value)
+        self._refresh_spot_types()
 
     def _room_value(self):
         if not hasattr(self, '_room_map'):
@@ -1179,19 +1179,31 @@ class EvidenceEditorPanel(BoxLayout):
             self.room_spinner.text = ''
 
     def _on_room(self, spinner, text):
+        self._refresh_spot_types()
         self._refresh_spots()
+
+    def _refresh_spot_types(self):
+        if self._room_map.get(self.room_spinner.text, self.room_spinner.text) == 'CAST':
+            vals = [n.upper() for n in self._names()] or ['']
+        else:
+            vals = ['object', 'area']
+        self.spot_type_spinner.values = vals
+        if self.spot_type_spinner.text not in vals:
+            self.spot_type_spinner.text = vals[0]
 
     def _on_spot_type(self, spinner, text):
         self._refresh_spots()
 
     def _refresh_spots(self):
         room = self._room_map.get(self.room_spinner.text, self.room_spinner.text)
+        if room == 'CAST':
+            self.spot_spinner.values = ['']
+            self.spot_spinner.text = ''
+            return
         if room not in self._rooms:
             room = ''
         st = self.spot_type_spinner.text
-        if st == 'character':
-            opts = [(s.name or k).strip() for k, s in self.case.suspects.items()]
-        elif st == 'object':
+        if st == 'object':
             opts = objects_for(room) if room else []
         elif st == 'area':
             opts = areas_for(room) if room else []
@@ -1259,12 +1271,17 @@ class EvidenceEditorPanel(BoxLayout):
             self.category_spinner.values = list(self.category_spinner.values) + [item.category]
         self.category_spinner.text = item.category
         self.prose_input.text = item.prose
-        if item.spot_type in SPOT_TYPES:
+        self._refresh_rooms()
+        self._set_room_value(item.room)
+        self._refresh_spot_types()
+        if item.room == 'CAST':
+            vals = [n.upper() for n in self._names()]
+            want = (item.spot or '').upper()
+            self.spot_type_spinner.text = want if want in vals else (vals[0] if vals else '')
+        elif item.spot_type in ('object', 'area'):
             self.spot_type_spinner.text = item.spot_type
         else:
             self.spot_type_spinner.text = 'object'
-        self._refresh_rooms()
-        self._set_room_value(item.room)
         self._refresh_spots()
         if item.spot in self.spot_spinner.values:
             self.spot_spinner.text = item.spot
@@ -1293,9 +1310,15 @@ class EvidenceEditorPanel(BoxLayout):
             item.item_type = new_type
         item.category = self.category_spinner.text
         item.prose = self.prose_input.text.strip()
-        item.room = self._room_value()
-        item.spot_type = self.spot_type_spinner.text
-        item.spot = self.spot_spinner.text
+        room_val = self._room_value()
+        item.room = room_val
+        if room_val == 'CAST':
+            item.spot_type = 'character'
+            chosen = self.spot_type_spinner.text
+            item.spot = next((n for n in self._names() if n.upper() == chosen), chosen)
+        else:
+            item.spot_type = self.spot_type_spinner.text
+            item.spot = self.spot_spinner.text
         new_acq = self.acquisition_spinner.text.strip().lower()
         if new_acq in ("search", "examine", "take", "body_search", "coercion", "container_open", "ask"):
             item.acquisition = new_acq
@@ -1338,7 +1361,9 @@ class CoercionEditorPanel(BoxLayout):
         left.add_widget(scroll)
 
         right = BoxLayout(orientation='vertical', spacing=6, padding=[10, 0, 0, 0])
-        right.add_widget(Label(text='SUSPECT = who. TRIGGER = how. EFFECT = what it reveals.', font_name=_font(), font_size='13sp', color=(1, 0.8, 0, 1), size_hint_y=None, height=40))
+        hint = Label(text='SUSPECT = who. TRIGGER = how. EFFECT = what it reveals.', font_name=_font(), font_size='13sp', color=(1, 0.8, 0, 1), size_hint_y=None, height=56, halign='left', valign='middle')
+        hint.bind(size=lambda inst, size: setattr(inst, 'text_size', (size[0], size[1])))
+        right.add_widget(hint)
         self.suspect_spinner = Spinner(text='', values=[k for k in case.suspects], font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
         self.trigger_spinner = Spinner(text='FIGHT', values=self.TRIGGERS, font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
         self.effect_input = _StableInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
@@ -1366,8 +1391,9 @@ class CoercionEditorPanel(BoxLayout):
     def _refresh_list(self):
         self.list_box.clear_widgets()
         for i, rule in enumerate(self.case.coercion_rules):
-            btn = Button(text=f"{rule.suspect_key} | {rule.trigger}", font_name=_font(), font_size='15sp',
-                         background_color=(0.1, 0.1, 0.1, 1), color=(0.95, 0.93, 0.86, 1), size_hint_y=None, height=48)
+            btn = Button(text=f"Who: {rule.suspect_key}\nHow: {rule.trigger}", font_name=_font(), font_size='15sp',
+                         background_color=(0.1, 0.1, 0.1, 1), color=(0.95, 0.93, 0.86, 1), size_hint_y=None, height=84)
+            btn.bind(size=lambda inst, size: setattr(inst, 'text_size', (size[0], None)))
             btn.bind(on_press=lambda inst, idx=i: self._select(idx))
             self.list_box.add_widget(btn)
 
@@ -1435,6 +1461,7 @@ class DialogueEditorPanel(BoxLayout):
 
         right = BoxLayout(orientation='vertical', spacing=10, padding=[14, 6, 0, 0], size_hint_y=None)
         right.bind(minimum_height=right.setter('height'))
+        self.right_box = right
         right_scroll = ScrollView(size_hint=(1, 1))
         right_scroll.add_widget(right)
 
@@ -1515,10 +1542,7 @@ class DialogueEditorPanel(BoxLayout):
             self._right_box().add_widget(box)
 
     def _right_box(self):
-        for child in self.children:
-            if isinstance(child, ScrollView) and child.children:
-                return child.children[0]
-        return None
+        return getattr(self, 'right_box', None)
 
     def _refresh_list(self):
         self.list_box.clear_widgets()
