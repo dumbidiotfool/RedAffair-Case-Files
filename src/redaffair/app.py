@@ -124,6 +124,10 @@ try:
 except Exception as e:
     log_crash(f"Failed to import game.py:\n{traceback.format_exc()}")
     raise
+try:
+    from . import game_new
+except Exception:
+    game_new = None
 
 WorkshopScreen = None
 FlavorEditorScreen = None
@@ -686,6 +690,11 @@ class GameUI(BoxLayout):
         game.cheat_infinite_countenance = app.cheat_infinite_countenance
         game.active_case_id = self.case_id
         game.active_seed = self.seed
+        if game_new is not None:
+            if self.case_id == 'verified_workshop':
+                game_new.active_case_path = str(Path(app.user_data_dir) / 'verified' / 'workshop_case.json')
+            else:
+                game_new.active_case_path = None
         self.game_thread = threading.Thread(target=self._run_game, daemon=True)
         self.game_thread.start()
 
@@ -695,7 +704,10 @@ class GameUI(BoxLayout):
         sys.stdout = GameStdout(self)
         sys.stdin = GameStdin(self.input_queue)
         try:
-            game.play_game()
+            if self.case_id == 'classic' or game_new is None:
+                game.play_game()
+            else:
+                game_new.play_case(self.case_id)
         except KeyboardInterrupt:
             Clock.schedule_once(lambda dt: self._go_back(), 0)
         except SystemExit:

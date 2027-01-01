@@ -107,3 +107,36 @@ EXTENDED = {
 RETIRED_AS_KILLER = {
     "thatcher": ["classic"]
 }
+
+# Canonical metadata for pre-made cast members: ages are fixed and cannot be
+# changed in the Workshop; roles/relations are canonical defaults.
+CANONICAL = {
+    # Legacy (Diner)
+    "marcus":    {"age": 34, "role": "Contractor", "relation": ""},
+    "napoleon":  {"age": 39, "role": "Customer",   "relation": ""},
+    "cleopatra": {"age": 41, "role": "Customer",   "relation": ""},
+    "thatcher":  {"age": 37, "role": "Enemy",      "relation": ""},
+    "janitor":   {"age": 29, "role": "Contractor", "relation": ""},
+    "cook":      {"age": 31, "role": "Friend",     "relation": ""},
+    "patron":    {"age": 58, "role": "Customer",   "relation": ""},
+    # Extended
+    "valerius":  {"age": 52, "role": "Customer",   "relation": ""},
+    "seraphina": {"age": 44, "role": "Enemy",      "relation": ""},
+    "jax":       {"age": 36, "role": "Friend",     "relation": ""},
+    "elara":     {"age": 27, "role": "Relative",   "relation": "Sibling"},
+    "silas":     {"age": 40, "role": "Stranger",   "relation": ""},
+    "aria":      {"age": 25, "role": "Friend",     "relation": ""},
+    "magnus":    {"age": 46, "role": "Contractor", "relation": ""},
+    "lyra":      {"age": 33, "role": "Enemy",      "relation": ""},
+    "orion":     {"age": 49, "role": "Customer",   "relation": ""},
+    "cassius":   {"age": 38, "role": "Contractor", "relation": ""},
+    "nova":      {"age": 23, "role": "Relative",   "relation": "Cousin"},
+    "dr_aris":   {"age": 57, "role": "Contractor", "relation": ""},
+    "felix":     {"age": 30, "role": "Stranger",   "relation": ""},
+}
+
+for _k, _meta in CANONICAL.items():
+    if _k in LEGACY:
+        LEGACY[_k].update(_meta)
+    if _k in EXTENDED:
+        EXTENDED[_k].update(_meta)

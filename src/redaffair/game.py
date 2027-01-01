@@ -167,72 +167,8 @@ def play_game():
     corruption_planted = None
     tainted_evidence = False
     talk_history = {}
-    role_revealed = set()
-    walked_on = set()
     fired_events = set()
     countenance_used = False
-
-    # Walk-ons are off-stage at first; they arrive after the first clue/evidence.
-    walkon_homes = {}
-    for room, loc in locations.items():
-        for key in list(loc.get("suspects", [])):
-            if suspects.get(key, {}).get("walk_on"):
-                loc["suspects"].remove(key)
-                walkon_homes.setdefault(key, []).append(room)
-
-    def release_walkons():
-        if walked_on or not walkon_homes:
-            return
-        if len(clues) < 1:
-            return
-        for key, rooms in walkon_homes.items():
-            for room in rooms:
-                if key not in locations[room].get("suspects", []):
-                    locations[room].setdefault("suspects", []).append(key)
-            walked_on.add(key)
-        names = [get_first_name(suspects[k]["name"]) for k in walked_on if k in suspects]
-        if names:
-            print(f"{RED}[WALK-ON] {', '.join(names)} arrives on the scene.{RESET}")
-
-    def resolve_suspect(name):
-        if not name:
-            return None
-        low = name.strip().lower()
-        if low in case.suspect_aliases:
-            return case.suspect_aliases[low]
-        for key, sus in suspects.items():
-            if low == key.lower() or low == (sus.get("name") or "").lower():
-                return key
-            first = (sus.get("name") or "").split()[0].lower() if sus.get("name") else ""
-            if first and low == first:
-                return key
-        return None
-
-    def age_window(age):
-        try:
-            a = int(age)
-        except Exception:
-            return ""
-        if a <= 0:
-            return ""
-        low = (a // 5) * 5
-        return f"{low}-{low + 5}"
-
-    def role_announcement(s):
-        role = (s.get("role") or "").strip()
-        if not role:
-            return ""
-        if role == "Relative":
-            rel = (s.get("relation") or "relative").lower()
-            return f"I'm a relative of theirs—their {rel}."
-        lines = {
-            "Stranger": "I'm a stranger here—just another face in the wrong room.",
-            "Friend": "We're friends. That's all you need to know.",
-            "Enemy": "We're enemies. I won't pretend otherwise.",
-            "Customer": "I'm just a customer here.",
-            "Contractor": "I'm a contractor—hired help.",
-        }
-        return lines.get(role, f"I'm {role.lower()}.")
 
     for s in suspects:
         trust[s] = 1 if suspects[s]["lean"] == player_lean else 0
@@ -274,7 +210,6 @@ def play_game():
             player["xp"] += 1
             if player["xp"] >= player["xp_to_next"]:
                 level_up()
-            release_walkons()
 
     def remove_evidence(ev_id):
         if ev_id in clues:
@@ -364,12 +299,6 @@ def play_game():
                 desc += f"\n\n{get_first_name(s['name'])} is handcuffed, radiating silent fury."
             elif s["defeated"]:
                 desc += f"\n\n{get_first_name(s['name'])} is unconscious, dreaming whatever dreams a bruised ego conjures."
-            if s.get("description"):
-                desc += "\n" + s["description"]
-            if s.get("age"):
-                win = age_window(s["age"])
-                if win:
-                    desc += f"\n{get_first_name(s['name'])} looks to be about the age of {win}."
         print(desc)
 
     # ---------- Movement ----------
@@ -507,19 +436,6 @@ def play_game():
             return
         if item in ("notepad", "notes", "notebook"):
             show_notepad()
-            return
-
-        sus_key = resolve_suspect(item)
-        if sus_key and sus_key in suspects:
-            s = suspects[sus_key]
-            desc_text = s.get("description") or suspect_descriptions.get(sus_key, "")
-            if desc_text:
-                print(desc_text)
-            else:
-                print(f"You look over {get_first_name(s['name'])}. Nothing stands out beyond the obvious.")
-            win = age_window(s.get("age", 0))
-            if win:
-                print(f"They look to be about the age of {win}.")
             return
 
         # ---------- Evidence Lookup via Aliases ----------
@@ -671,11 +587,6 @@ def play_game():
 
         print(f"\n{RED}You approach {get_first_name(s['name'])}. The air shifts.{RESET}")
         print(f"Trust: {trust[sus]}/3 | Lean: {s['lean']}")
-        if sus not in role_revealed:
-            ann = role_announcement(s)
-            if ann:
-                print(f"{get_first_name(s['name'])}: \"{ann}\"")
-                role_revealed.add(sus)
         
         if s["detained"]:
             print("The cuffs have a way of making people uncooperative. Trust can only go down from here.")
@@ -734,22 +645,8 @@ def play_game():
             if suspects["cook"].get("escaped", False) and sus != "cook":
                 options.append("Adeline's escape")
 
-            ask_items = {}
-            for item_id, item in case.items.items():
-                if getattr(item, "acquisition", "") != "ask":
-                    continue
-                if getattr(item, "item_type", "") not in ("alibi", "motive"):
-                    continue
-                room = (getattr(item, "room", "") or "").strip().lower()
-                if room in (sus.lower(), (s.get("name") or "").lower(),
-                            get_first_name(s.get("name", "")).lower()):
-                    label = f"Ask about {item.item_type}"
-                    options.append(label)
-                    ask_items[label] = item_id
-
             for i, opt in enumerate(options, 1):
-                label = opt if opt.lower().startswith("ask about ") else f"Ask about {opt}"
-                print(f"{i}. {label}")
+                print(f"{i}. Ask about {opt}")
             print("0. Step away")
             choice = input("> ").strip()
             if choice == "0":
@@ -766,14 +663,6 @@ def play_game():
 
             talk_history[talk_key] = True
             curse = random.choice(s["curses"]) if s["curses"] else ""
-
-            if topic in ask_items:
-                item_id = ask_items[topic]
-                item = case.items[item_id]
-                print(f"{get_first_name(s['name'])}: {item.prose}")
-                if item_id not in clues:
-                    add_evidence(item_id)
-                continue
 
             if topic == "alibi":
                 if sus == "marcus":

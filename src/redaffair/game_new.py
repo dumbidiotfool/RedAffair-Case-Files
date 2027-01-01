@@ -1,0 +1,328 @@
+"""Data-driven engine for non-classic RedAffair cases.
+
+Classic Diner stays on the original game.py engine untouched. This engine reads
+Case objects built in the Workshop (or generated) and honours cast fields such
+as role/relation, age windows, examine descriptions, alibi/motive ask items,
+dialogue nodes, motive gossip, and walk-on trigger events.
+"""
+import json
+import random
+from pathlib import Path
+
+active_case_path = None
+
+
+def _age_window(age):
+    try:
+        a = int(age)
+    except Exception:
+        return ""
+    if a <= 0:
+        return ""
+    low = (a // 5) * 5
+    return f"{low}-{low + 5}"
+
+
+def _load_case(case_id):
+    from .case import Case
+    from .case.location_sets import LOCATION_SETS
+    if case_id in ("verified_workshop", "workshop") or active_case_path:
+        path = Path(active_case_path) if active_case_path else None
+        if path is None or not path.exists():
+            raise ValueError("Verified workshop case file not found")
+        case = Case.from_dict(json.loads(path.read_text()))
+    else:
+        from .case import load_case
+        case = load_case(case_id)
+    case.rebuild_flat_evidence()
+    if not case.locations:
+        rooms = []
+        if case.location_set in LOCATION_SETS:
+            rooms = list(LOCATION_SETS[case.location_set]["rooms"])
+        if not rooms:
+            rooms = ["scene"]
+        from .case import Location
+        for room in rooms:
+            case.locations[room] = Location(desc=f"THE {room.upper()}.")
+        if rooms:
+            for key, sus in case.suspects.items():
+                target = getattr(sus, "room_assignment", "") or rooms[0]
+                if target not in case.locations:
+                    target = rooms[0]
+                case.locations[target].suspects.append(key)
+    return case
+
+
+def play_case(case_id):
+    case = _load_case(case_id)
+    suspects = case.suspects
+    locations = case.locations
+    items = case.items
+    victim_name = case.victim.name if case.victim and case.victim.name else "the victim"
+
+    def first_name(full):
+        return (full or "").split()[0] if full else "Someone"
+
+    def resolve_suspect(text):
+        t = (text or "").strip().lower()
+        if not t:
+            return None
+        if t in case.suspect_aliases:
+            return case.suspect_aliases[t]
+        for key, sus in suspects.items():
+            if t == key.lower() or t == (sus.name or "").lower():
+                return key
+            if t == first_name(sus.name).lower():
+                return key
+        return None
+
+    def age_window(s):
+        return _age_window(getattr(s, "age", 0))
+
+    def location_list():
+        return list(locations.keys())
+
+    current = location_list()[0] if locations else "scene"
+    clues = set()
+    fired = set()
+    age_chance = {k: random.randint(11, 99) for k in suspects}
+    hidden_walkons = set()
+    for key, sus in suspects.items():
+        if getattr(sus, "walk_on", False):
+            hidden_walkons.add(key)
+            for loc in locations.values():
+                if key in loc.suspects:
+                    loc.suspects.remove(key)
+
+    def add_clue(item_id):
+        if item_id in clues:
+            return
+        clues.add(item_id)
+        item = items.get(item_id)
+        label = item.display_name if item else item_id
+        print(f"Evidence: {label} ({len(clues)})")
+        fire_events("EVIDENCE_FOUND", evidence_id=item_id)
+
+    def fire_events(trigger, room=None, evidence_id=None):
+        for ev in case.special_events:
+            eid = getattr(ev, "event_id", "")
+            if eid in fired:
+                continue
+            mode = getattr(ev, "trigger_mode", "free") or "free"
+            ev_trigger = (getattr(ev, "trigger", "") or "").strip()
+            matched = False
+            if trigger == "ROOM_ENTRY":
+                matched = ev_trigger in ("", "ROOM_ENTRY", room)
+            elif trigger == "EVIDENCE_FOUND":
+                matched = ev_trigger in ("", "EVIDENCE_FOUND", evidence_id)
+            elif trigger == "ACCUSATION":
+                matched = ev_trigger in ("", "ACCUSATION") or mode == "free"
+            elif trigger == "MINUTE":
+                matched = ev_trigger in ("", "MINUTE")
+            elif trigger == "MANUAL":
+                matched = ev_trigger in ("", "MANUAL")
+            if not matched:
+                continue
+            fired.add(eid)
+            if eid.startswith("WALKON-"):
+                key = eid[len("WALKON-"):]
+                if key in suspects:
+                    hidden_walkons.discard(key)
+                    home = getattr(suspects[key], "room_assignment", "") or room or current
+                    if home not in locations:
+                        home = current
+                    if key not in locations[home].suspects:
+                        locations[home].suspects.append(key)
+                    if not getattr(ev, "prose", ""):
+                        ev.prose = f"{suspects[key].name} walks in."
+            prose = getattr(ev, "prose", "")
+            if prose:
+                print(f"[EVENT] {prose}")
+
+    def describe():
+        loc = locations.get(current)
+        if not loc:
+            print("An empty, featureless room.")
+            return
+        print(loc.desc)
+        for key in list(loc.suspects):
+            if key in hidden_walkons or key not in suspects:
+                continue
+            sus = suspects[key]
+            if not sus.alive or sus.exonerated:
+                continue
+            line = f"\n{first_name(sus.name)} is here."
+            if getattr(sus, "role", ""):
+                line += f" Role: {sus.role}."
+            print(line)
+            # Age line has an 11-99% chance of riding along with the room intro.
+            if getattr(sus, "age", 0):
+                chance = age_chance.get(key, 50)
+                if random.random() * 100.0 < chance:
+                    win = age_window(sus)
+                    if win:
+                        print(f"They look to be about the age of {win}.")
+
+    def relationship_line(sus):
+        role = (getattr(sus, "role", "") or "").strip()
+        if not role:
+            return "I don't have anything to say about that."
+        if role == "Relative":
+            rel = (getattr(sus, "relation", "") or "relative").lower()
+            return f"We're family—I'm {victim_name}'s {rel}."
+        lines = {
+            "Stranger": "I never met them. Stranger, through and through.",
+            "Friend": "We were friends. That's the long and short of it.",
+            "Enemy": "We didn't get along. Enemy is the honest word.",
+            "Customer": "I'm a customer here. That's the whole relationship.",
+            "Contractor": "I do contract work here. Nothing more to it.",
+        }
+        return lines.get(role, f"I'm {role.lower()} to them.")
+
+    def examine(text):
+        sus_key = resolve_suspect(text)
+        if sus_key:
+            sus = suspects[sus_key]
+            desc = (getattr(sus, "description", "") or "").strip()
+            print(desc or f"You look over {first_name(sus.name)}. Nothing stands out beyond the obvious.")
+            win = age_window(sus)
+            if win:
+                print(f"They look to be about the age of {win}.")
+            return
+        t = (text or "").strip().lower()
+        for iid, item in items.items():
+            if t in (iid.lower(), (item.display_name or "").lower()) or t in [a.lower() for a in getattr(item, "aliases", [])]:
+                print(item.prose or item.display_name)
+                return
+        print("You give it a good look over. Nothing more to learn from that.")
+
+    def talk(text):
+        key = resolve_suspect(text)
+        if not key or key not in suspects:
+            print("Who did you want to talk to?")
+            return
+        sus = suspects[key]
+        if current not in locations or key not in locations[current].suspects or key in hidden_walkons:
+            print(f"{first_name(sus.name)} isn't here.")
+            return
+        print(f"\nYou approach {first_name(sus.name)}.")
+        while True:
+            opts = []
+            labels = []
+            if getattr(sus, "role", ""):
+                opts.append(("relationship", None))
+                labels.append("Relationship w/ Victim")
+            nodes = []
+            for node in case.dialogue_nodes:
+                sp = (node.speaker or "").strip().lower()
+                if sp in (key.lower(), (sus.name or "").lower(), first_name(sus.name).lower()):
+                    nodes.append(node)
+                    opts.append(("node", node))
+                    labels.append(f"{node.category} ({node.node_id})")
+            ask_map = {}
+            labels.append("Ask about alibi")
+            opts.append(("ask_none", "alibi"))
+            labels.append("Ask about motive")
+            opts.append(("ask_none", "motive"))
+            for iid, item in items.items():
+                if getattr(item, "acquisition", "") != "ask":
+                    continue
+                if getattr(item, "item_type", "") not in ("alibi", "motive"):
+                    continue
+                room = (getattr(item, "room", "") or "").strip().lower()
+                if room in (key.lower(), (sus.name or "").lower(), first_name(sus.name).lower()):
+                    label = f"Ask about {item.item_type}"
+                    labels.append(label)
+                    opts.append(("item", item))
+                    ask_map[len(opts) - 1] = iid
+            print("0. Step away")
+            for i, label in enumerate(labels, 1):
+                print(f"{i}. {label}")
+            choice = input("> ").strip()
+            if choice == "0" or not choice:
+                break
+            if not choice.isdigit() or not (1 <= int(choice) <= len(opts)):
+                print("That doesn't work.")
+                continue
+            kind, payload = opts[int(choice) - 1]
+            if kind == "relationship":
+                print(f"{first_name(sus.name)}: \"{relationship_line(sus)}\"")
+            elif kind == "node":
+                print(f"{first_name(sus.name)}: {payload.text}")
+            elif kind == "ask_none":
+                print(f"{first_name(sus.name)} doesn't have anything to add about that.")
+            elif kind == "item":
+                print(f"{first_name(sus.name)}: {payload.prose}")
+                add_clue(payload.item_id)
+
+    def look():
+        print("##CLEARSCREEN##")
+        describe()
+        fire_events("ROOM_ENTRY", room=current)
+
+    def go(room):
+        nonlocal current
+        if not room:
+            print("Where do you want to go? " + ", ".join(location_list()))
+            return
+        target = None
+        for r in locations:
+            if r.lower() == room.lower():
+                target = r
+                break
+        if target is None:
+            print("Not a room. Try: " + ", ".join(location_list()))
+            return
+        current = target
+        print("##CLEARSCREEN##")
+        describe()
+        fire_events("ROOM_ENTRY", room=current)
+
+    def accuse(text):
+        key = resolve_suspect(text)
+        if not key:
+            print("Invalid suspect.")
+            return
+        fire_events("ACCUSATION")
+        if key == case.killer_key:
+            print(f"You accuse {first_name(suspects[key].name)}. The room goes still. Case closed.")
+        else:
+            print(f"You accuse {first_name(suspects[key].name)}. It doesn't hold. The real killer walks.")
+        raise KeyboardInterrupt
+
+    print(f"{case.title}\n")
+    print("Commands: look/l, go <room>/g, examine <target>/x, talk <suspect>/t, inventory/i, help/h, accuse <suspect>/a, quit/q")
+    describe()
+    fire_events("ROOM_ENTRY", room=current)
+    while True:
+        try:
+            raw = input("> ").strip()
+        except EOFError:
+            break
+        if not raw:
+            continue
+        parts = raw.split()
+        verb = parts[0].lower()
+        rest = " ".join(parts[1:])
+        if verb in ("look", "l"):
+            look()
+        elif verb in ("go", "g"):
+            go(rest)
+        elif verb in ("examine", "x", "e"):
+            examine(rest)
+        elif verb in ("talk", "t"):
+            talk(rest)
+        elif verb in ("inventory", "i"):
+            print(f"Evidence: {len(clues)}")
+            for iid in sorted(clues):
+                it = items.get(iid)
+                print(f" - {it.display_name if it else iid}")
+        elif verb in ("help", "h", "?"):
+            print("look, go <room>, examine <suspect/item>, talk <suspect>, inventory, accuse <suspect>, quit")
+        elif verb in ("accuse", "a"):
+            accuse(rest)
+        elif verb in ("quit", "q"):
+            print("You step away from the case.")
+            break
+        else:
+            print("Unrecognized command. Type help.")

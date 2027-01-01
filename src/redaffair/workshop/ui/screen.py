@@ -75,6 +75,7 @@ class WorkshopScreen(Screen):
     SECTIONS = [
         ('home', 'HOME'),
         ('cast', 'CAST'),
+        ('relationships', 'RELATIONSHIPS'),
         ('location', 'LOCATION'),
         ('evidence', 'EVIDENCE'),
         ('coercion', 'COERCION'),
@@ -278,6 +279,8 @@ class WorkshopScreen(Screen):
             return HomePanel(case=self.case)
         if key == 'cast':
             return CastEditorPanel(case=self.case)
+        if key == 'relationships':
+            return RelationshipsPanel(case=self.case)
         if key == 'location':
             return LocationEditorPanel(case=self.case)
         if key == 'evidence':
@@ -363,11 +366,16 @@ class CastEditorPanel(BoxLayout):
     ROLE_OPTIONS = ['Stranger', 'Relative', 'Friend', 'Enemy', 'Customer', 'Contractor']
     RELATION_OPTIONS = ['Spouse', 'Parent', 'Child', 'Sibling', 'Cousin', 'Aunt/Uncle',
                         'Niece/Nephew', 'Grandparent', 'In-Law', 'Other']
+    TRIGGERS = ['ROOM_ENTRY', 'EVIDENCE_FOUND', 'MINUTE', 'ACCUSATION', 'MANUAL']
 
     def __init__(self, case, **kwargs):
         super().__init__(orientation='horizontal', spacing=8, **kwargs)
         self.case = case
         self.selected_key = case.killer_key or (next(iter(case.suspects)) if case.suspects else None)
+        self._preset_key = None
+        self._loading = False
+        self._preset_characteristics = []
+        self._preset_curses = []
 
         left = BoxLayout(orientation='vertical', size_hint_x=0.34, spacing=6)
         header = BoxLayout(orientation='horizontal', size_hint_y=None, height=52)
@@ -400,11 +408,14 @@ class CastEditorPanel(BoxLayout):
         self.relation_spinner = Spinner(text=self.RELATION_OPTIONS[0], values=self.RELATION_OPTIONS, font_name=_font(), font_size='16sp', size_hint_y=None, height=56)
         self.age_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=56)
         self.traits_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=56)
+        self.obs_traits_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=56)
         self.curses_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=56)
         self.motive_input = TextInput(font_name=_font(), font_size='16sp', multiline=True, size_hint_y=None, height=80)
         self.alibi_input = TextInput(font_name=_font(), font_size='16sp', multiline=True, size_hint_y=None, height=88)
         self.description_input = TextInput(font_name=_font(), font_size='16sp', multiline=True, size_hint_y=None, height=130)
         self.walkon_toggle = ToggleButton(text='WALK-ON: NO', font_name=_font(), font_size='16sp', background_color=(0.1, 0.1, 0.1, 1), color=(0.95, 0.93, 0.86, 1), size_hint_y=None, height=52)
+        self.walkon_toggle.bind(state=self._on_walkon_state)
+        self.walkon_trigger_spinner = Spinner(text='EVIDENCE_FOUND', values=self.TRIGGERS, font_name=_font(), font_size='16sp', size_hint_y=None, height=56)
 
         self.role_wrap = BoxLayout(orientation='vertical', spacing=4, size_hint_y=None)
         self.role_wrap.bind(minimum_height=self.role_wrap.setter('height'))
@@ -425,17 +436,21 @@ class CastEditorPanel(BoxLayout):
         right.add_widget(self.role_wrap)
         right.add_widget(Label(text='AGE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
         right.add_widget(self.age_input)
-        right.add_widget(Label(text='TRAITS (COMMA SEPARATED)', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(Label(text='TRAITS (KILLER POOL, COMMA SEPARATED)', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
         right.add_widget(self.traits_input)
+        right.add_widget(Label(text='OBSERVABLE TRAITS (COMMA SEPARATED)', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(self.obs_traits_input)
         right.add_widget(Label(text='CURSES (COMMA SEPARATED)', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
         right.add_widget(self.curses_input)
         right.add_widget(Label(text='MOTIVE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
         right.add_widget(self.motive_input)
         right.add_widget(Label(text='ALIBI', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
         right.add_widget(self.alibi_input)
-        right.add_widget(Label(text='DESCRIPTION', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(Label(text='EXAMINE DESCRIPTION', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
         right.add_widget(self.description_input)
         right.add_widget(self.walkon_toggle)
+        right.add_widget(Label(text='WALK-ON TRIGGER', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(self.walkon_trigger_spinner)
 
         save_btn = Button(text='SAVE CAST MEMBER', font_name=_font(), font_size='16sp', background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1), size_hint_y=None, height=56)
         save_btn.bind(on_press=self._save)
@@ -448,7 +463,11 @@ class CastEditorPanel(BoxLayout):
         self.add_widget(right_scroll)
         self._refresh_list()
         self._load_selected()
-        self._on_mode(self.mode_spinner, 'Custom')
+        self._on_mode(self.mode_spinner, self.mode_spinner.text)
+        self._on_walkon_state(self.walkon_toggle, self.walkon_toggle.state)
+
+    def _on_walkon_state(self, toggle, state):
+        self.walkon_trigger_spinner.disabled = (state != 'down')
 
     def _sync_relation(self, *a):
         show = self.role_spinner.text == 'Relative'
@@ -465,16 +484,31 @@ class CastEditorPanel(BoxLayout):
         established = (text == 'Established')
         self.est_spinner.disabled = not established
         self.name_input.disabled = established
+        self.age_input.disabled = established
+        if not established and not self._loading:
+            self._preset_key = None
 
     def _on_established(self, spinner, text):
-        if self.mode_spinner.text != 'Established':
+        if self._loading or self.mode_spinner.text != 'Established':
             return
         for k, v in POOL_ENTRIES:
             if v.get('name') == text:
+                self._preset_key = k
                 self.name_input.text = v.get('name', '')
                 self.name_input.disabled = True
-                if 'age' in v:
-                    self.age_input.text = str(v.get('age', ''))
+                self.age_input.text = str(v.get('age', 0))
+                self.age_input.disabled = True
+                role = v.get('role', 'Stranger')
+                if role not in self.ROLE_OPTIONS:
+                    role = 'Stranger'
+                self.role_spinner.text = role
+                rel = v.get('relation') or self.RELATION_OPTIONS[0]
+                if rel not in self.RELATION_OPTIONS:
+                    rel = self.RELATION_OPTIONS[0]
+                self.relation_spinner.text = rel
+                self._preset_characteristics = list(v.get('characteristics', []))
+                self._preset_curses = list(v.get('curses', []))
+                self._sync_relation()
                 return
 
     def _refresh_list(self):
@@ -498,9 +532,20 @@ class CastEditorPanel(BoxLayout):
         sus = self.case.suspects.get(self.selected_key)
         if not sus:
             return
-        self.mode_spinner.text = 'Custom'
-        self._on_mode(self.mode_spinner, 'Custom')
-        self.name_input.disabled = False
+        self._loading = True
+        preset = getattr(sus, 'preset', '') or ''
+        pool_entry = POOL.get(preset) if preset else None
+        if pool_entry:
+            self.mode_spinner.text = 'Established'
+            self.est_spinner.text = pool_entry.get('name', '')
+            self._preset_key = preset
+            self._preset_characteristics = list(pool_entry.get('characteristics', []))
+            self._preset_curses = list(pool_entry.get('curses', []))
+        else:
+            self.mode_spinner.text = 'Custom'
+            self._preset_key = None
+            self._preset_characteristics = []
+            self._preset_curses = []
         self.name_input.text = sus.name or ""
         role = getattr(sus, "role", "") or 'Stranger'
         if role not in self.ROLE_OPTIONS:
@@ -513,32 +558,76 @@ class CastEditorPanel(BoxLayout):
         self._sync_relation()
         age = getattr(sus, "age", 0) or 0
         self.age_input.text = str(age)
-        self.traits_input.text = ", ".join(getattr(sus, "traits", []))
+        self.traits_input.text = ", ".join(getattr(sus, "characteristics", []))
+        self.obs_traits_input.text = ", ".join(getattr(sus, "traits", []))
         self.curses_input.text = ", ".join(getattr(sus, "curses", []))
         self.motive_input.text = getattr(sus, "motive", "") or ""
         self.alibi_input.text = getattr(sus, "alibi", "") or ""
         self.description_input.text = getattr(sus, "description", "") or ""
         self.walkon_toggle.state = 'down' if getattr(sus, "walk_on", False) else 'normal'
         self.walkon_toggle.text = 'WALK-ON: YES' if getattr(sus, "walk_on", False) else 'WALK-ON: NO'
+        trig = getattr(sus, "walk_on_trigger", "") or 'EVIDENCE_FOUND'
+        if trig not in self.TRIGGERS:
+            trig = 'EVIDENCE_FOUND'
+        self.walkon_trigger_spinner.text = trig
+        self._on_mode(self.mode_spinner, self.mode_spinner.text)
+        self._on_walkon_state(self.walkon_toggle, self.walkon_toggle.state)
+        self._loading = False
+
+    def _sync_walkon_event(self, key, sus):
+        eid = f"WALKON-{key}"
+        self.case.special_events = [e for e in self.case.special_events if e.event_id != eid]
+        if getattr(sus, 'walk_on', False):
+            trigger = getattr(sus, 'walk_on_trigger', '') or 'EVIDENCE_FOUND'
+            self.case.special_events.append(SpecialEvent(
+                event_id=eid, event_type='UNEXPECTED_VISITOR',
+                trigger_mode='scripted', trigger=trigger,
+                prose=f"{sus.name} walks in."))
 
     def _save(self, instance):
         sus = self.case.suspects.get(self.selected_key)
         if not sus:
             return
-        sus.name = self.name_input.text.strip() or sus.name
+        established = self.mode_spinner.text == 'Established'
+        pool_entry = None
+        if established:
+            if self._preset_key and self._preset_key in POOL:
+                pool_entry = POOL[self._preset_key]
+            else:
+                for pk, pv in POOL_ENTRIES:
+                    if pv.get('name') == self.est_spinner.text:
+                        pool_entry = pv
+                        self._preset_key = pk
+                        break
+        if pool_entry:
+            sus.preset = self._preset_key or ''
+            sus.name = pool_entry.get('name', sus.name)
+            sus.age = int(pool_entry.get('age', sus.age or 0))
+        else:
+            sus.preset = ''
+            sus.name = self.name_input.text.strip() or sus.name
+            try:
+                sus.age = int(self.age_input.text.strip())
+            except Exception:
+                pass
         role = self.role_spinner.text or 'Stranger'
         sus.role = role
         sus.relation = self.relation_spinner.text if role == 'Relative' else ''
-        try:
-            sus.age = int(self.age_input.text.strip())
-        except Exception:
-            pass
-        sus.traits = [t.strip() for t in self.traits_input.text.split(',') if t.strip()]
-        sus.curses = [t.strip() for t in self.curses_input.text.split(',') if t.strip()]
+        traits = [t.strip() for t in self.traits_input.text.split(',') if t.strip()]
+        if pool_entry and not traits:
+            traits = list(self._preset_characteristics or pool_entry.get('characteristics', []))
+        sus.characteristics = traits
+        sus.traits = [t.strip() for t in self.obs_traits_input.text.split(',') if t.strip()]
+        curses = [t.strip() for t in self.curses_input.text.split(',') if t.strip()]
+        if pool_entry and not curses:
+            curses = list(self._preset_curses or pool_entry.get('curses', []))
+        sus.curses = curses
         sus.motive = self.motive_input.text.strip()
         sus.alibi = self.alibi_input.text.strip()
         sus.description = self.description_input.text.strip()
         sus.walk_on = self.walkon_toggle.state == 'down'
+        sus.walk_on_trigger = self.walkon_trigger_spinner.text if sus.walk_on else ''
+        self._sync_walkon_event(self.selected_key, sus)
         self._refresh_list()
 
     def _add_cast(self, instance):
@@ -549,7 +638,7 @@ class CastEditorPanel(BoxLayout):
         while key in self.case.suspects:
             idx += 1
             key = f"cast_{idx}"
-        self.case.suspects[key] = Suspect(name=f"Cast {idx}", role='Stranger')
+        self.case.suspects[key] = Suspect(name=f"Cast {idx}", role='Stranger', walk_on_trigger='EVIDENCE_FOUND')
         self.selected_key = key
         self._refresh_list()
         self._load_selected()
@@ -559,10 +648,77 @@ class CastEditorPanel(BoxLayout):
             return
         if self.selected_key == self.case.killer_key:
             return
+        self.case.special_events = [e for e in self.case.special_events if e.event_id != f"WALKON-{self.selected_key}"]
         del self.case.suspects[self.selected_key]
         self.selected_key = self.case.killer_key or (next(iter(self.case.suspects)) if self.case.suspects else None)
         self._refresh_list()
         self._load_selected()
+
+class RelationshipsPanel(BoxLayout):
+    ROLE_ORDER = ['Relative', 'Friend', 'Enemy', 'Customer', 'Contractor', 'Stranger']
+    RELATION_ORDER = ['Spouse', 'Parent', 'Child', 'Sibling', 'Cousin', 'Aunt/Uncle',
+                      'Niece/Nephew', 'Grandparent', 'In-Law', 'Other']
+
+    def __init__(self, case, **kwargs):
+        super().__init__(orientation='vertical', spacing=10, padding=[12, 8, 0, 0], **kwargs)
+        self.case = case
+        victim = (case.victim.name if case.victim and case.victim.name else 'VICTIM')
+        lines = ['RELATIONSHIP TREE', f'VICTIM: {victim}', '']
+        groups = {r: [] for r in self.ROLE_ORDER}
+        for key, sus in case.suspects.items():
+            role = getattr(sus, 'role', '') or 'Stranger'
+            if role not in groups:
+                role = 'Stranger'
+            canon = ''
+            preset = getattr(sus, 'preset', '')
+            if preset and preset in POOL:
+                pv = POOL[preset]
+                prole = pv.get('role', 'Stranger')
+                prel = pv.get('relation', '')
+                if role == prole and (role != 'Relative' or (getattr(sus, 'relation', '') or '') == prel):
+                    canon = ' [canonical]'
+                else:
+                    canon = ' [non-canonical]'
+            groups[role].append((key, sus, canon))
+        for role in self.ROLE_ORDER:
+            members = groups.get(role) or []
+            if not members:
+                continue
+            lines.append(f'├─ {role.upper()}')
+            if role == 'Relative':
+                by_rel = {}
+                for key, sus, canon in members:
+                    rel = getattr(sus, 'relation', '') or 'Other'
+                    by_rel.setdefault(rel, []).append((key, sus, canon))
+                for rel in self.RELATION_ORDER + sorted(set(by_rel) - set(self.RELATION_ORDER)):
+                    if rel not in by_rel:
+                        continue
+                    lines.append(f'│  ├─ {rel}')
+                    for key, sus, canon in by_rel[rel]:
+                        extra = ''
+                        if getattr(sus, 'walk_on', False):
+                            extra += f" (walk-on: {getattr(sus, 'walk_on_trigger', '') or 'EVIDENCE_FOUND'})"
+                        lines.append(f'│  │  • {sus.name} [{key}]{canon}{extra}')
+            else:
+                for key, sus, canon in members:
+                    extra = ''
+                    if getattr(sus, 'walk_on', False):
+                        extra += f" (walk-on: {getattr(sus, 'walk_on_trigger', '') or 'EVIDENCE_FOUND'})"
+                    lines.append(f'│  • {sus.name} [{key}]{canon}{extra}')
+        lines.append('')
+        lines.append('Tree updates whenever a cast member or relationship changes.')
+        scroll = ScrollView(size_hint=(1, 1), do_scroll_x=False)
+        content = BoxLayout(orientation='vertical', size_hint_y=None, padding=[6, 6, 6, 6])
+        content.bind(minimum_height=content.setter('height'))
+        lbl = Label(text='\n'.join(lines), font_name=_font(), font_size='16sp',
+                    color=(0.95, 0.93, 0.86, 1), halign='left', valign='top',
+                    size_hint_y=None)
+        lbl.bind(width=lambda inst, w: setattr(inst, 'text_size', (w, None)))
+        lbl.bind(texture_size=lambda inst, s: setattr(inst, 'height', s[1] + 24))
+        content.add_widget(lbl)
+        scroll.add_widget(content)
+        self.add_widget(scroll)
+
 
 class LocationEditorPanel(BoxLayout):
     def __init__(self, case, **kwargs):

@@ -23,6 +23,8 @@ class Suspect:
     curses: List[str] = field(default_factory=list)
     exonerated: bool = False
     walk_on: bool = False
+    walk_on_trigger: str = ""
+    preset: str = ""
     alibi: str = ""
     description: str = ""
     room_assignment: str = ""
