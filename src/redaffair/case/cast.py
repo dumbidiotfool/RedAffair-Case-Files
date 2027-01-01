@@ -73,7 +73,7 @@ EXTENDED = {
         "curses": ["brick wall", "meathead", "stubborn mule", "dense rock", "loyal dog"]
     },
     "lyra": {
-        "name": "Lyra Vance",
+        "name": "Lyra Cox",
         "characteristics": ["observant", "sly", "patient", "manipulative"],
         "curses": ["sneaky bitch", "spy", "two-faced snake", "puppet master", "smiling assassin"]
     },
@@ -108,32 +108,32 @@ RETIRED_AS_KILLER = {
     "thatcher": ["classic"]
 }
 
-# PROVISIONAL metadata for pre-made cast members — replace from
-# /sdcard/AIDS/RACF/AGERELATIONS.md once filled out. Ages stay locked in the
-# Workshop; roles/relations are canonical defaults.
+# Canonical metadata for pre-made cast members, from
+# /sdcard/AIDS/RACF/AGERELATIONS.md. Ages stay locked in the Workshop;
+# roles/relations are defaults.
 CANONICAL = {
     # Legacy (Diner)
-    "marcus":    {"age": 34, "role": "Contractor", "relation": ""},
-    "napoleon":  {"age": 39, "role": "Customer",   "relation": ""},
-    "cleopatra": {"age": 41, "role": "Customer",   "relation": ""},
-    "thatcher":  {"age": 37, "role": "Enemy",      "relation": ""},
-    "janitor":   {"age": 29, "role": "Contractor", "relation": ""},
-    "cook":      {"age": 31, "role": "Friend",     "relation": ""},
-    "patron":    {"age": 58, "role": "Customer",   "relation": ""},
+    "marcus":    {"age": 27, "role": "Contractor", "relation": ""},
+    "napoleon":  {"age": 32, "role": "Customer",   "relation": ""},
+    "cleopatra": {"age": 30, "role": "Customer",   "relation": ""},
+    "thatcher":  {"age": 43, "role": "Enemy",      "relation": ""},
+    "janitor":   {"age": 46, "role": "Contractor", "relation": ""},
+    "cook":      {"age": 22, "role": "Friend",     "relation": ""},
+    "patron":    {"age": 83, "role": "Customer",   "relation": ""},
     # Extended
-    "valerius":  {"age": 52, "role": "Customer",   "relation": ""},
-    "seraphina": {"age": 44, "role": "Enemy",      "relation": ""},
-    "jax":       {"age": 36, "role": "Friend",     "relation": ""},
-    "elara":     {"age": 27, "role": "Relative",   "relation": "Sibling"},
-    "silas":     {"age": 40, "role": "Stranger",   "relation": ""},
-    "aria":      {"age": 25, "role": "Friend",     "relation": ""},
-    "magnus":    {"age": 46, "role": "Contractor", "relation": ""},
-    "lyra":      {"age": 33, "role": "Enemy",      "relation": ""},
-    "orion":     {"age": 49, "role": "Customer",   "relation": ""},
-    "cassius":   {"age": 38, "role": "Contractor", "relation": ""},
-    "nova":      {"age": 23, "role": "Relative",   "relation": "Cousin"},
-    "dr_aris":   {"age": 57, "role": "Contractor", "relation": ""},
-    "felix":     {"age": 30, "role": "Stranger",   "relation": ""},
+    "valerius":  {"age": 33, "role": "Customer",   "relation": ""},
+    "seraphina": {"age": 30, "role": "Enemy",      "relation": ""},
+    "jax":       {"age": 25, "role": "Friend",     "relation": ""},
+    "elara":     {"age": 20, "role": "Relative",   "relation": "Sibling"},
+    "silas":     {"age": 36, "role": "Stranger",   "relation": ""},
+    "aria":      {"age": 31, "role": "Friend",     "relation": ""},
+    "magnus":    {"age": 38, "role": "Contractor", "relation": ""},
+    "lyra":      {"age": 24, "role": "Enemy",      "relation": ""},
+    "orion":     {"age": 25, "role": "Customer",   "relation": ""},
+    "cassius":   {"age": 22, "role": "Contractor", "relation": ""},
+    "nova":      {"age": 19, "role": "Relative",   "relation": "Cousin"},
+    "dr_aris":   {"age": 42, "role": "Contractor", "relation": ""},
+    "felix":     {"age": 23, "role": "Stranger",   "relation": ""},
 }
 
 for _k, _meta in CANONICAL.items():
