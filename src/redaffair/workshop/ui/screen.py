@@ -360,6 +360,10 @@ class HomePanel(BoxLayout):
 
 
 class CastEditorPanel(BoxLayout):
+    ROLE_OPTIONS = ['Stranger', 'Relative', 'Friend', 'Enemy', 'Customer', 'Contractor']
+    RELATION_OPTIONS = ['Spouse', 'Parent', 'Child', 'Sibling', 'Cousin', 'Aunt/Uncle',
+                        'Niece/Nephew', 'Grandparent', 'In-Law', 'Other']
+
     def __init__(self, case, **kwargs):
         super().__init__(orientation='horizontal', spacing=8, **kwargs)
         self.case = case
@@ -391,8 +395,10 @@ class CastEditorPanel(BoxLayout):
         self.est_spinner = Spinner(text=pool_names[0] if pool_names else '', values=pool_names, font_name=_font(), font_size='16sp', size_hint_y=None, height=56)
         self.est_spinner.bind(text=self._on_established)
         self.name_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=56)
-        self.role_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=56)
-        self.age_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=56, disabled=True, disabled_foreground_color=(1, 0, 0, 1))
+        self.role_spinner = Spinner(text='Stranger', values=self.ROLE_OPTIONS, font_name=_font(), font_size='16sp', size_hint_y=None, height=56)
+        self.role_spinner.bind(text=self._on_role)
+        self.relation_spinner = Spinner(text=self.RELATION_OPTIONS[0], values=self.RELATION_OPTIONS, font_name=_font(), font_size='16sp', size_hint_y=None, height=56)
+        self.age_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=56)
         self.traits_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=56)
         self.curses_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=56)
         self.motive_input = TextInput(font_name=_font(), font_size='16sp', multiline=True, size_hint_y=None, height=80)
@@ -400,14 +406,23 @@ class CastEditorPanel(BoxLayout):
         self.description_input = TextInput(font_name=_font(), font_size='16sp', multiline=True, size_hint_y=None, height=130)
         self.walkon_toggle = ToggleButton(text='WALK-ON: NO', font_name=_font(), font_size='16sp', background_color=(0.1, 0.1, 0.1, 1), color=(0.95, 0.93, 0.86, 1), size_hint_y=None, height=52)
 
-        right.add_widget(Label(text='MODE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.role_wrap = BoxLayout(orientation='vertical', spacing=4, size_hint_y=None)
+        self.role_wrap.bind(minimum_height=self.role_wrap.setter('height'))
+        self.role_wrap.add_widget(Label(text='ROLE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.role_wrap.add_widget(self.role_spinner)
+        self.relation_box = BoxLayout(orientation='vertical', spacing=4, size_hint_y=None)
+        self.relation_box.bind(minimum_height=self.relation_box.setter('height'))
+        self.relation_box.add_widget(Label(text='RELATION', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.relation_box.add_widget(self.relation_spinner)
+        self.role_wrap.add_widget(self.relation_box)
+
+        right.add_widget(Label(text='TYPE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
         right.add_widget(self.mode_spinner)
         right.add_widget(Label(text='ESTABLISHED CAST', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
         right.add_widget(self.est_spinner)
         right.add_widget(Label(text='NAME', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
         right.add_widget(self.name_input)
-        right.add_widget(Label(text='ROLE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
-        right.add_widget(self.role_input)
+        right.add_widget(self.role_wrap)
         right.add_widget(Label(text='AGE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
         right.add_widget(self.age_input)
         right.add_widget(Label(text='TRAITS (COMMA SEPARATED)', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
@@ -435,8 +450,21 @@ class CastEditorPanel(BoxLayout):
         self._load_selected()
         self._on_mode(self.mode_spinner, 'Custom')
 
+    def _sync_relation(self, *a):
+        show = self.role_spinner.text == 'Relative'
+        present = self.relation_box in self.role_wrap.children
+        if show and not present:
+            self.role_wrap.add_widget(self.relation_box)
+        elif not show and present:
+            self.role_wrap.remove_widget(self.relation_box)
+
+    def _on_role(self, spinner, text):
+        self._sync_relation()
+
     def _on_mode(self, spinner, text):
-        self.est_spinner.disabled = (text != 'Established')
+        established = (text == 'Established')
+        self.est_spinner.disabled = not established
+        self.name_input.disabled = established
 
     def _on_established(self, spinner, text):
         if self.mode_spinner.text != 'Established':
@@ -444,9 +472,9 @@ class CastEditorPanel(BoxLayout):
         for k, v in POOL_ENTRIES:
             if v.get('name') == text:
                 self.name_input.text = v.get('name', '')
-                self.traits_input.text = ', '.join(v.get('characteristics', []))
-                self.curses_input.text = ', '.join(v.get('curses', []))
-                self.role_input.text = ''
+                self.name_input.disabled = True
+                if 'age' in v:
+                    self.age_input.text = str(v.get('age', ''))
                 return
 
     def _refresh_list(self):
@@ -470,9 +498,21 @@ class CastEditorPanel(BoxLayout):
         sus = self.case.suspects.get(self.selected_key)
         if not sus:
             return
+        self.mode_spinner.text = 'Custom'
+        self._on_mode(self.mode_spinner, 'Custom')
+        self.name_input.disabled = False
         self.name_input.text = sus.name or ""
-        self.role_input.text = getattr(sus, "role", "") or ""
-        self.age_input.text = str(getattr(sus, "age", 0) or 0)
+        role = getattr(sus, "role", "") or 'Stranger'
+        if role not in self.ROLE_OPTIONS:
+            role = 'Stranger'
+        self.role_spinner.text = role
+        rel = getattr(sus, "relation", "") or self.RELATION_OPTIONS[0]
+        if rel not in self.RELATION_OPTIONS:
+            rel = self.RELATION_OPTIONS[0]
+        self.relation_spinner.text = rel
+        self._sync_relation()
+        age = getattr(sus, "age", 0) or 0
+        self.age_input.text = str(age)
         self.traits_input.text = ", ".join(getattr(sus, "traits", []))
         self.curses_input.text = ", ".join(getattr(sus, "curses", []))
         self.motive_input.text = getattr(sus, "motive", "") or ""
@@ -486,7 +526,9 @@ class CastEditorPanel(BoxLayout):
         if not sus:
             return
         sus.name = self.name_input.text.strip() or sus.name
-        sus.role = self.role_input.text.strip()
+        role = self.role_spinner.text or 'Stranger'
+        sus.role = role
+        sus.relation = self.relation_spinner.text if role == 'Relative' else ''
         try:
             sus.age = int(self.age_input.text.strip())
         except Exception:
@@ -507,7 +549,7 @@ class CastEditorPanel(BoxLayout):
         while key in self.case.suspects:
             idx += 1
             key = f"cast_{idx}"
-        self.case.suspects[key] = Suspect(name=f"Cast {idx}")
+        self.case.suspects[key] = Suspect(name=f"Cast {idx}", role='Stranger')
         self.selected_key = key
         self._refresh_list()
         self._load_selected()
@@ -599,8 +641,9 @@ class EvidenceEditorPanel(BoxLayout):
         self.case = case
         self.selected_id = next(iter(case.items)) if case.items else None
         self._rooms = rooms_for(case.location_set)
-        self._tags = tags_for(case.location_set) or ['Custom']
+        self._tags = list(dict.fromkeys((tags_for(case.location_set) or ['Custom']) + ['Alibi', 'Motive']))
         self._suspect_names = list(dict.fromkeys([s.name for s in case.suspects.values()] + ['Unknown']))
+        self._room_map = {}
 
         left = BoxLayout(orientation='vertical', size_hint_x=0.34, spacing=8)
         header = _make_header('EVIDENCE', self._add_item)
@@ -619,18 +662,19 @@ class EvidenceEditorPanel(BoxLayout):
 
         self.id_label = Label(text='-', font_name=_font(), font_size='14sp', color=(0.8, 0.8, 0.8, 1), size_hint_y=None, height=24)
         self.display_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
-        self.type_spinner = Spinner(text='evidence', values=['evidence', 'clue'], font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
+        self.type_spinner = Spinner(text='evidence', values=['evidence', 'clue', 'alibi', 'motive'], font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
         self.category_spinner = Spinner(text=self._tags[0], values=self._tags, font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
         self.prose_input = TextInput(font_name=_font(), font_size='16sp', multiline=True, size_hint_y=None, height=120)
         self.room_spinner = Spinner(text=self._rooms[0] if self._rooms else '', values=self._rooms, font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
         self.spot_type_spinner = Spinner(text='object', values=SPOT_TYPES, font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
         self.spot_spinner = Spinner(text='', values=[''], font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
-        self.acquisition_spinner = Spinner(text='examine', values=['search', 'examine', 'take', 'body_search', 'coercion', 'container_open'], font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
+        self.acquisition_spinner = Spinner(text='examine', values=['search', 'examine', 'take', 'body_search', 'coercion', 'container_open', 'ask'], font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
         self.implicates_field = MultiSelectField('IMPLICATES', options=self._suspect_names)
         self.exonerates_field = MultiSelectField('EXONERATES', options=self._suspect_names)
         self.misleading_toggle = ToggleButton(text='MISLEADING: FALSE', font_name=_font(), font_size='16sp', background_color=(0.1, 0.1, 0.1, 1), color=(0.95, 0.93, 0.86, 1), size_hint_y=None, height=48)
 
         self.room_spinner.bind(text=self._on_room)
+        self.type_spinner.bind(text=self._on_type)
         self.spot_type_spinner.bind(text=self._on_spot_type)
 
         right.add_widget(Label(text='ITEM ID', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
@@ -643,7 +687,7 @@ class EvidenceEditorPanel(BoxLayout):
         right.add_widget(self.category_spinner)
         right.add_widget(Label(text='PROSE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
         right.add_widget(self.prose_input)
-        right.add_widget(Label(text='ROOM', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(Label(text='ROOM / CAST', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
         right.add_widget(self.room_spinner)
         right.add_widget(Label(text='SPOT TYPE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
         right.add_widget(self.spot_type_spinner)
@@ -669,6 +713,44 @@ class EvidenceEditorPanel(BoxLayout):
         self._refresh_list()
         self._load_selected()
 
+    def _on_type(self, spinner, text):
+        if text == 'alibi':
+            self.category_spinner.text = 'Alibi'
+        elif text == 'motive':
+            self.category_spinner.text = 'Motive'
+        self._refresh_rooms()
+        if text in ('alibi', 'motive'):
+            self.acquisition_spinner.text = 'ask'
+
+    def _refresh_rooms(self):
+        old_value = self._room_value()
+        options = list(self._rooms)
+        mapping = {r: r for r in self._rooms}
+        if self.type_spinner.text in ('alibi', 'motive'):
+            for key, sus in self.case.suspects.items():
+                label = f"CAST: {sus.name}"
+                if label not in mapping:
+                    options.append(label)
+                    mapping[label] = key
+        self._room_map = mapping
+        self.room_spinner.values = options if options else ['']
+        self._set_room_value(old_value)
+
+    def _room_value(self):
+        if not hasattr(self, '_room_map'):
+            return ''
+        return self._room_map.get(self.room_spinner.text, self.room_spinner.text)
+
+    def _set_room_value(self, value):
+        for label, val in self._room_map.items():
+            if val == value or label == value:
+                self.room_spinner.text = label
+                return
+        if self.room_spinner.values:
+            self.room_spinner.text = self.room_spinner.values[0]
+        else:
+            self.room_spinner.text = ''
+
     def _on_room(self, spinner, text):
         self._refresh_spots()
 
@@ -676,14 +758,16 @@ class EvidenceEditorPanel(BoxLayout):
         self._refresh_spots()
 
     def _refresh_spots(self):
-        room = self.room_spinner.text
+        room = self._room_map.get(self.room_spinner.text, self.room_spinner.text)
+        if room not in self._rooms:
+            room = ''
         st = self.spot_type_spinner.text
         if st == 'character':
             opts = [s.name for s in self.case.suspects.values()]
         elif st == 'object':
-            opts = objects_for(room)
+            opts = objects_for(room) if room else []
         elif st == 'area':
-            opts = areas_for(room)
+            opts = areas_for(room) if room else []
         else:
             opts = []
         if not opts:
@@ -696,8 +780,8 @@ class EvidenceEditorPanel(BoxLayout):
         self.list_box.clear_widgets()
         for item_id, item in self.case.items.items():
             label = f"{item_id} {item.display_name}"
-            if item.item_type == 'clue':
-                label += " [CLUE]"
+            if item.item_type != 'evidence':
+                label += " [" + item.item_type.upper() + "]"
             btn = Button(text=label, font_name=_font(), font_size='15sp', background_color=(0.1, 0.1, 0.1, 1), color=(0.95, 0.93, 0.86, 1), size_hint_y=None, height=48)
             btn.bind(on_press=lambda inst, iid=item_id: self._select(iid))
             self.list_box.add_widget(btn)
@@ -714,19 +798,16 @@ class EvidenceEditorPanel(BoxLayout):
         self.id_label.text = item.item_id
         self.display_input.text = item.display_name
         self.type_spinner.text = item.item_type
-        if item.category in self.category_spinner.values:
-            self.category_spinner.text = item.category
+        if item.category not in self.category_spinner.values:
+            self.category_spinner.values = list(self.category_spinner.values) + [item.category]
+        self.category_spinner.text = item.category
         self.prose_input.text = item.prose
         if item.spot_type in SPOT_TYPES:
             self.spot_type_spinner.text = item.spot_type
         else:
             self.spot_type_spinner.text = 'object'
-        if item.room in self.room_spinner.values:
-            self.room_spinner.text = item.room
-        elif self.room_spinner.values:
-            self.room_spinner.text = self.room_spinner.values[0]
-        else:
-            self.room_spinner.text = ''
+        self._refresh_rooms()
+        self._set_room_value(item.room)
         self._refresh_spots()
         if item.spot in self.spot_spinner.values:
             self.spot_spinner.text = item.spot
@@ -746,15 +827,15 @@ class EvidenceEditorPanel(BoxLayout):
             return
         item.display_name = self.display_input.text.strip() or item.display_name
         new_type = self.type_spinner.text.strip().lower()
-        if new_type in ("evidence", "clue"):
+        if new_type in ("evidence", "clue", "alibi", "motive"):
             item.item_type = new_type
         item.category = self.category_spinner.text
         item.prose = self.prose_input.text.strip()
-        item.room = self.room_spinner.text
+        item.room = self._room_value()
         item.spot_type = self.spot_type_spinner.text
         item.spot = self.spot_spinner.text
         new_acq = self.acquisition_spinner.text.strip().lower()
-        if new_acq in ("search", "examine", "take", "body_search", "coercion", "container_open"):
+        if new_acq in ("search", "examine", "take", "body_search", "coercion", "container_open", "ask"):
             item.acquisition = new_acq
         if item.item_type == 'clue':
             item.implicates = []
@@ -880,12 +961,14 @@ class CoercionEditorPanel(BoxLayout):
 
 
 class DialogueEditorPanel(BoxLayout):
-    CATEGORIES = ['introduction', 'motive', 'gossip', 'confrontation', 'fight', 'surrender', 'cuff', 'reaction_evidence', 'reaction_event', 'reaction_suspect']
+    CATEGORIES = ['introduction', 'alibi', 'motive', 'gossip', 'confrontation', 'fight', 'surrender', 'cuff', 'reaction_evidence', 'reaction_event', 'reaction_suspect']
 
     def __init__(self, case, **kwargs):
         super().__init__(orientation='horizontal', spacing=8, **kwargs)
         self.case = case
+        self.selected_kind = 'node'
         self.selected_id = case.dialogue_nodes[0].node_id if case.dialogue_nodes else None
+        self.selected_gossip = None
 
         left = BoxLayout(orientation='vertical', size_hint_x=0.34, spacing=8)
         header = _make_header('DIALOGUE', self._add_node)
@@ -897,59 +980,171 @@ class DialogueEditorPanel(BoxLayout):
         scroll.add_widget(self.list_box)
         left.add_widget(scroll)
 
-        right = BoxLayout(orientation='vertical', spacing=10, padding=[14, 6, 0, 0])
+        right = BoxLayout(orientation='vertical', spacing=10, padding=[14, 6, 0, 0], size_hint_y=None)
+        right.bind(minimum_height=right.setter('height'))
+        right_scroll = ScrollView(size_hint=(1, 1))
+        right_scroll.add_widget(right)
+
+        self.node_box = BoxLayout(orientation='vertical', spacing=10, size_hint_y=None)
+        self.node_box.bind(minimum_height=self.node_box.setter('height'))
         self.id_label = Label(text='-', font_name=_font(), font_size='14sp', color=(0.8, 0.8, 0.8, 1), size_hint_y=None, height=24)
         self.category_spinner = Spinner(text='introduction', values=self.CATEGORIES, font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
         self.speaker_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
         self.target_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
         self.text_input = TextInput(font_name=_font(), font_size='16sp', multiline=True, size_hint_y=None, height=180)
-
-        right.add_widget(Label(text='NODE ID', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
-        right.add_widget(self.id_label)
-        right.add_widget(Label(text='CATEGORY', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
-        right.add_widget(self.category_spinner)
-        right.add_widget(Label(text='SPEAKER', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
-        right.add_widget(self.speaker_input)
-        right.add_widget(Label(text='TARGET', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
-        right.add_widget(self.target_input)
-        right.add_widget(Label(text='TEXT', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
-        right.add_widget(self.text_input)
-
+        self.node_box.add_widget(Label(text='NODE ID', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.node_box.add_widget(self.id_label)
+        self.node_box.add_widget(Label(text='CATEGORY', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.node_box.add_widget(self.category_spinner)
+        self.node_box.add_widget(Label(text='SPEAKER', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.node_box.add_widget(self.speaker_input)
+        self.node_box.add_widget(Label(text='TARGET', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.node_box.add_widget(self.target_input)
+        self.node_box.add_widget(Label(text='TEXT', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.node_box.add_widget(self.text_input)
         save_btn = Button(text='SAVE NODE', font_name=_font(), font_size='16sp', background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1), size_hint_y=None, height=56)
         save_btn.bind(on_press=self._save)
-        right.add_widget(save_btn)
-
+        self.node_box.add_widget(save_btn)
         delete_btn = Button(text='DELETE NODE', font_name=_font(), font_size='16sp', background_color=(0.2, 0, 0, 1), color=(1, 0, 0, 1), size_hint_y=None, height=56)
         delete_btn.bind(on_press=self._delete_node)
-        right.add_widget(delete_btn)
+        self.node_box.add_widget(delete_btn)
 
+        self.gossip_box = BoxLayout(orientation='vertical', spacing=10, size_hint_y=None)
+        self.gossip_box.bind(minimum_height=self.gossip_box.setter('height'))
+        self.gossip_speaker_label = Label(text='-', font_name=_font(), font_size='14sp', color=(0.8, 0.8, 0.8, 1), size_hint_y=None, height=32, halign='left', valign='middle')
+        self.gossip_speaker_label.bind(size=lambda inst, size: setattr(inst, 'text_size', (size[0], size[1])))
+        self.gossip_target_spinner = Spinner(text='', values=[], font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
+        self.gossip_text_input = TextInput(font_name=_font(), font_size='16sp', multiline=True, size_hint_y=None, height=140)
+        self.gossip_clue_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
+        self.gossip_box.add_widget(Label(text='MOTIVE GOSSIP SPEAKER', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.gossip_box.add_widget(self.gossip_speaker_label)
+        self.gossip_box.add_widget(Label(text='GOSSIP TARGET', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.gossip_box.add_widget(self.gossip_target_spinner)
+        self.gossip_box.add_widget(Label(text='GOSSIP TEXT', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.gossip_box.add_widget(self.gossip_text_input)
+        self.gossip_box.add_widget(Label(text='CLUE ID', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.gossip_box.add_widget(self.gossip_clue_input)
+        save_gossip = Button(text='SAVE GOSSIP', font_name=_font(), font_size='16sp', background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1), size_hint_y=None, height=56)
+        save_gossip.bind(on_press=self._save_gossip)
+        self.gossip_box.add_widget(save_gossip)
+        delete_gossip = Button(text='DELETE GOSSIP', font_name=_font(), font_size='16sp', background_color=(0.2, 0, 0, 1), color=(1, 0, 0, 1), size_hint_y=None, height=56)
+        delete_gossip.bind(on_press=self._delete_gossip)
+        self.gossip_box.add_widget(delete_gossip)
+
+        right.add_widget(self.node_box)
         self.add_widget(left)
-        self.add_widget(right)
+        self.add_widget(right_scroll)
         self._refresh_list()
         self._load_selected()
 
+    def _cast_choices(self):
+        return [(f"{k}: {s.name}", k) for k, s in self.case.suspects.items()]
+
+    def _match_suspect_key(self, text):
+        t = (text or '').strip().lower()
+        if not t:
+            return None
+        for key, sus in self.case.suspects.items():
+            if t == key.lower() or t == (sus.name or '').lower():
+                return key
+            first = (sus.name or '').split()[0].lower() if sus.name else ''
+            if first and t == first:
+                return key
+        return None
+
+    def _show_editor(self, kind):
+        if self.node_box in self._right_box().children and kind != 'node':
+            self._right_box().remove_widget(self.node_box)
+        if self.gossip_box in self._right_box().children and kind != 'gossip':
+            self._right_box().remove_widget(self.gossip_box)
+        box = self.node_box if kind == 'node' else self.gossip_box
+        if box not in self._right_box().children:
+            self._right_box().add_widget(box)
+
+    def _right_box(self):
+        for child in self.children:
+            if isinstance(child, ScrollView) and child.children:
+                return child.children[0]
+        return None
+
     def _refresh_list(self):
         self.list_box.clear_widgets()
-        for node in self.case.dialogue_nodes:
-            btn = Button(text=f"{node.node_id} {node.category}", font_name=_font(), font_size='15sp',
-                         background_color=(0.1, 0.1, 0.1, 1), color=(0.95, 0.93, 0.86, 1), size_hint_y=None, height=48)
-            btn.bind(on_press=lambda inst, nid=node.node_id: self._select(nid))
-            self.list_box.add_widget(btn)
+        for key, sus in self.case.suspects.items():
+            hdr = Label(text=(sus.name or key) + (" [KILLER]" if key == self.case.killer_key else ''),
+                        font_name=_font(), font_size='15sp', color=(1, 0, 0, 1),
+                        size_hint_y=None, height=34, halign='left', valign='middle')
+            hdr.bind(size=lambda inst, size: setattr(inst, 'text_size', (size[0], size[1])))
+            self.list_box.add_widget(hdr)
+            for node in self.case.dialogue_nodes:
+                if self._match_suspect_key(node.speaker) == key:
+                    btn = Button(text=f"  {node.node_id} {node.category}", font_name=_font(), font_size='14sp',
+                                 background_color=(0.16, 0.06, 0.06, 1) if (self.selected_kind == 'node' and node.node_id == self.selected_id) else (0.1, 0.1, 0.1, 1),
+                                 color=(0.95, 0.93, 0.86, 1), size_hint_y=None, height=44)
+                    btn.bind(on_press=lambda inst, nid=node.node_id: self._select(nid))
+                    self.list_box.add_widget(btn)
+            gossip = self.case.MOTIVE_GOSSIP.get(key)
+            if gossip:
+                target_key, _text, _clue = gossip
+                target_name = self.case.suspects[target_key].name if target_key in self.case.suspects else target_key
+                glabel = f"  MOTIVE GOSSIP -> {target_name}"
+            else:
+                glabel = "  + MOTIVE GOSSIP"
+            gbtn = Button(text=glabel, font_name=_font(), font_size='14sp',
+                          background_color=(0.16, 0.16, 0.06, 1) if (self.selected_kind == 'gossip' and self.selected_gossip == key) else (0.08, 0.08, 0.08, 1),
+                          color=(0.95, 0.93, 0.86, 1), size_hint_y=None, height=44)
+            gbtn.bind(on_press=lambda inst, k=key: self._select_gossip(k))
+            self.list_box.add_widget(gbtn)
+        unassigned = [n for n in self.case.dialogue_nodes if self._match_suspect_key(n.speaker) is None]
+        if unassigned:
+            hdr = Label(text='UNASSIGNED', font_name=_font(), font_size='15sp', color=(1, 0, 0, 1),
+                        size_hint_y=None, height=34, halign='left', valign='middle')
+            hdr.bind(size=lambda inst, size: setattr(inst, 'text_size', (size[0], size[1])))
+            self.list_box.add_widget(hdr)
+            for node in unassigned:
+                btn = Button(text=f"  {node.node_id} {node.category}", font_name=_font(), font_size='14sp',
+                             background_color=(0.1, 0.1, 0.1, 1), color=(0.95, 0.93, 0.86, 1), size_hint_y=None, height=44)
+                btn.bind(on_press=lambda inst, nid=node.node_id: self._select(nid))
+                self.list_box.add_widget(btn)
 
     def _select(self, node_id):
+        self.selected_kind = 'node'
         self.selected_id = node_id
         self._load_selected()
+        self._refresh_list()
+
+    def _select_gossip(self, key):
+        self.selected_kind = 'gossip'
+        self.selected_gossip = key
+        choices = self._cast_choices()
+        self.gossip_target_spinner.values = [lbl for lbl, _ in choices]
+        sus = self.case.suspects.get(key)
+        self.gossip_speaker_label.text = f"{key}: {sus.name}" if sus else str(key)
+        gossip = self.case.MOTIVE_GOSSIP.get(key)
+        if gossip:
+            target_key, text, clue = gossip
+            target_label = next((lbl for lbl, k in choices if k == target_key), choices[0][0] if choices else '')
+            self.gossip_target_spinner.text = target_label
+            self.gossip_text_input.text = text or ''
+            self.gossip_clue_input.text = clue or ''
+        else:
+            others = [lbl for lbl, k in choices if k != key]
+            self.gossip_target_spinner.text = others[0] if others else (choices[0][0] if choices else '')
+            self.gossip_text_input.text = ''
+            self.gossip_clue_input.text = ''
+        self._show_editor('gossip')
         self._refresh_list()
 
     def _load_selected(self):
         node = next((n for n in self.case.dialogue_nodes if n.node_id == self.selected_id), None)
         if not node:
+            self._show_editor('node')
             return
         self.id_label.text = node.node_id
         self.category_spinner.text = node.category
         self.speaker_input.text = node.speaker
         self.target_input.text = node.target
         self.text_input.text = node.text
+        self._show_editor('node')
 
     def _save(self, instance):
         node = next((n for n in self.case.dialogue_nodes if n.node_id == self.selected_id), None)
@@ -961,10 +1156,35 @@ class DialogueEditorPanel(BoxLayout):
         node.text = self.text_input.text.strip()
         self._refresh_list()
 
+    def _save_gossip(self, instance):
+        key = self.selected_gossip
+        if not key:
+            return
+        choices = self._cast_choices()
+        target_key = next((k for lbl, k in choices if lbl == self.gossip_target_spinner.text), '')
+        text = self.gossip_text_input.text.strip()
+        clue = self.gossip_clue_input.text.strip()
+        if text or clue:
+            self.case.MOTIVE_GOSSIP[key] = (target_key, text, clue)
+        else:
+            self.case.MOTIVE_GOSSIP.pop(key, None)
+        self._select_gossip(key)
+
+    def _delete_gossip(self, instance):
+        key = self.selected_gossip
+        if not key:
+            return
+        self.case.MOTIVE_GOSSIP.pop(key, None)
+        self._select_gossip(key)
+
     def _add_node(self, instance):
         idx = len(self.case.dialogue_nodes) + 1
         node_id = f"DLG-{idx:02d}"
-        self.case.dialogue_nodes.append(DialogueNode(node_id=node_id, category='introduction', speaker='', target='', text=''))
+        speaker = ''
+        if self.selected_kind == 'gossip' and self.selected_gossip:
+            speaker = self.selected_gossip
+        self.case.dialogue_nodes.append(DialogueNode(node_id=node_id, category='introduction', speaker=speaker, target='', text=''))
+        self.selected_kind = 'node'
         self.selected_id = node_id
         self._refresh_list()
         self._load_selected()
@@ -972,9 +1192,9 @@ class DialogueEditorPanel(BoxLayout):
     def _delete_node(self, instance):
         self.case.dialogue_nodes = [n for n in self.case.dialogue_nodes if n.node_id != self.selected_id]
         self.selected_id = self.case.dialogue_nodes[0].node_id if self.case.dialogue_nodes else None
+        self.selected_kind = 'node'
         self._refresh_list()
         self._load_selected()
-
 
 class EventsEditorPanel(BoxLayout):
     EVENT_TYPES = ['BLACKOUT', 'UNEXPECTED_VISITOR', 'DECOMPRESSION', 'CONFESSION', 'SUSPECT_ESCAPE', 'LOCKDOWN']

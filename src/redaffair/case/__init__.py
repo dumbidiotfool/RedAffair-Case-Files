@@ -18,6 +18,7 @@ class Suspect:
     characteristics: List[str] = field(default_factory=list)
     traits: List[str] = field(default_factory=list)
     role: str = ""
+    relation: str = ""
     age: int = 0
     curses: List[str] = field(default_factory=list)
     exonerated: bool = False
@@ -76,12 +77,12 @@ class Location:
 class InvestigationItem:
     item_id: str
     display_name: str
-    item_type: str = "evidence"  # "evidence" | "clue"
+    item_type: str = "evidence"  # "evidence" | "clue" | "alibi" | "motive"
     prose: str = ""
     room: str = ""
     spot: str = ""
     spot_type: str = ""  # "character" | "object" | "area"
-    acquisition: str = "examine"  # search | examine | take | body_search | coercion | container_open
+    acquisition: str = "examine"  # search | examine | take | body_search | coercion | container_open | ask
     found_by_body_search: bool = False
     found_by_coercion: bool = False
     category: str = "Custom"
@@ -95,9 +96,9 @@ class InvestigationItem:
         return getattr(self, key, default)
 
     def __post_init__(self):
-        if self.item_type not in ("evidence", "clue"):
-            raise ValueError(f"item_type must be 'evidence' or 'clue', got {self.item_type!r}")
-        if self.acquisition not in ("search", "examine", "take", "body_search", "coercion", "container_open"):
+        if self.item_type not in ("evidence", "clue", "alibi", "motive"):
+            raise ValueError(f"item_type invalid: {self.item_type!r}")
+        if self.acquisition not in ("search", "examine", "take", "body_search", "coercion", "container_open", "ask"):
             raise ValueError(f"acquisition invalid: {self.acquisition!r}")
         if self.spot_type not in ("", "character", "object", "area"):
             raise ValueError(f"spot_type invalid: {self.spot_type!r}")
@@ -269,7 +270,7 @@ class Case:
             self.EVIDENCE_ALIASES[item.display_name.lower()] = item_id
             for alias in item.aliases:
                 self.EVIDENCE_ALIASES[alias.lower()] = item_id
-            if item.item_type == "evidence" and (item.implicates or item.incriminating):
+            if item.item_type != "clue" and (item.implicates or item.incriminating):
                 self.incriminating.add(item_id)
 
 
