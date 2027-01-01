@@ -374,7 +374,7 @@ class HomePanel(BoxLayout):
 
 
 class CastEditorPanel(BoxLayout):
-    ROLE_OPTIONS = ['Stranger', 'Relative', 'Friend', 'Enemy', 'Customer', 'Contractor']
+    ROLE_OPTIONS = ['(Unassigned)', 'Stranger', 'Relative', 'Friend', 'Enemy', 'Customer', 'Contractor']
     RELATION_OPTIONS = ['Spouse', 'Parent', 'Child', 'Sibling', 'Cousin', 'Aunt/Uncle',
                         'Niece/Nephew', 'Grandparent', 'In-Law', 'Other']
     TRIGGERS = ['ROOM_ENTRY', 'EVIDENCE_FOUND', 'MINUTE', 'ACCUSATION', 'MANUAL']
@@ -423,6 +423,7 @@ class CastEditorPanel(BoxLayout):
         self.traits_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=56)
         self.obs_traits_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=56)
         self.curses_input = TextInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=56)
+        self.bonds_input = TextInput(font_name=_font(), font_size='16sp', multiline=True, size_hint_y=None, height=110)
         self.motive_input = TextInput(font_name=_font(), font_size='16sp', multiline=True, size_hint_y=None, height=80)
         self.alibi_input = TextInput(font_name=_font(), font_size='16sp', multiline=True, size_hint_y=None, height=88)
         self.description_input = TextInput(font_name=_font(), font_size='16sp', multiline=True, size_hint_y=None, height=130)
@@ -451,6 +452,8 @@ class CastEditorPanel(BoxLayout):
         right.add_widget(self.role_wrap)
         right.add_widget(Label(text='AGE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
         right.add_widget(self.age_input)
+        right.add_widget(Label(text='BONDS (TARGET: LABEL, ONE PER LINE)', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(self.bonds_input)
         right.add_widget(Label(text='TRAITS (KILLER POOL, COMMA SEPARATED)', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
         right.add_widget(self.traits_input)
         right.add_widget(Label(text='OBSERVABLE TRAITS (COMMA SEPARATED)', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
@@ -513,10 +516,11 @@ class CastEditorPanel(BoxLayout):
                 self.name_input.disabled = True
                 self.age_input.text = str(v.get('age', 0))
                 self.age_input.disabled = True
-                role = v.get('role', 'Stranger')
+                role = v.get('role') or '(Unassigned)'
                 if role not in self.ROLE_OPTIONS:
-                    role = 'Stranger'
+                    role = '(Unassigned)'
                 self.role_spinner.text = role
+                self.bonds_input.text = self._bonds_text(v.get('bonds', []))
                 rel = v.get('relation') or self.RELATION_OPTIONS[0]
                 if rel not in self.RELATION_OPTIONS:
                     rel = self.RELATION_OPTIONS[0]
@@ -562,10 +566,11 @@ class CastEditorPanel(BoxLayout):
             self._preset_characteristics = []
             self._preset_curses = []
         self.name_input.text = sus.name or ""
-        role = getattr(sus, "role", "") or 'Stranger'
+        role = getattr(sus, "role", "") or '(Unassigned)'
         if role not in self.ROLE_OPTIONS:
-            role = 'Stranger'
+            role = '(Unassigned)'
         self.role_spinner.text = role
+        self.bonds_input.text = self._bonds_text(getattr(sus, "bonds", []) or [])
         rel = getattr(sus, "relation", "") or self.RELATION_OPTIONS[0]
         if rel not in self.RELATION_OPTIONS:
             rel = self.RELATION_OPTIONS[0]
@@ -592,6 +597,23 @@ class CastEditorPanel(BoxLayout):
         self._on_mode(self.mode_spinner, self.mode_spinner.text)
         self._on_walkon_state(self.walkon_toggle, self.walkon_toggle.state)
         self._loading = False
+
+    @staticmethod
+    def _bonds_text(bonds):
+        return '\n'.join(f"{b.get('target', '')}: {b.get('label', '')}" for b in (bonds or []))
+
+    @staticmethod
+    def _parse_bonds(text):
+        out = []
+        for line in (text or '').splitlines():
+            if ':' not in line:
+                continue
+            target, label = line.split(':', 1)
+            target = target.strip()
+            label = label.strip()
+            if target and label:
+                out.append({'target': target, 'label': label})
+        return out
 
     def _sync_walkon_event(self, key, sus):
         eid = f"WALKON-{key}"
@@ -629,9 +651,10 @@ class CastEditorPanel(BoxLayout):
                 sus.age = int(self.age_input.text.strip())
             except Exception:
                 pass
-        role = self.role_spinner.text or 'Stranger'
-        sus.role = role
-        sus.relation = self.relation_spinner.text if role == 'Relative' else ''
+        role = self.role_spinner.text or '(Unassigned)'
+        sus.role = '' if role == '(Unassigned)' else role
+        sus.relation = self.relation_spinner.text if sus.role == 'Relative' else ''
+        sus.bonds = self._parse_bonds(self.bonds_input.text)
         traits = [t.strip() for t in self.traits_input.text.split(',') if t.strip()]
         if pool_entry and not traits:
             traits = list(self._preset_characteristics or pool_entry.get('characteristics', []))
@@ -677,7 +700,7 @@ class CastEditorPanel(BoxLayout):
         self._load_selected()
 
 class RelationshipsPanel(BoxLayout):
-    ROLE_ORDER = ['Relative', 'Friend', 'Enemy', 'Customer', 'Contractor', 'Stranger']
+    ROLE_ORDER = ['Relative', 'Friend', 'Enemy', 'Customer', 'Contractor', 'Stranger', 'Unassigned']
     RELATION_ORDER = ['Spouse', 'Parent', 'Child', 'Sibling', 'Cousin', 'Aunt/Uncle',
                       'Niece/Nephew', 'Grandparent', 'In-Law', 'Other']
 
@@ -686,16 +709,38 @@ class RelationshipsPanel(BoxLayout):
         self.case = case
         victim = (case.victim.name if case.victim and case.victim.name else 'VICTIM')
         lines = ['RELATIONSHIP TREE', f'VICTIM: {victim}', '']
+
+        def target_name(target):
+            t = (target or '').strip()
+            low = t.lower()
+            if low in ('victim', 'victim_name') or low == victim.lower():
+                return victim
+            if t in case.suspects:
+                return case.suspects[t].name
+            if t in POOL:
+                return POOL[t].get('name', t)
+            return t
+
+        def bond_lines(sus):
+            out = []
+            for b in (getattr(sus, 'bonds', []) or []):
+                tn = target_name(b.get('target', ''))
+                lab = (b.get('label', '') or '').strip()
+                if not tn and not lab:
+                    continue
+                out.append(f'{tn}: {lab}' if lab else tn)
+            return out
+
         groups = {r: [] for r in self.ROLE_ORDER}
         for key, sus in case.suspects.items():
-            role = getattr(sus, 'role', '') or 'Stranger'
+            role = getattr(sus, 'role', '') or 'Unassigned'
             if role not in groups:
-                role = 'Stranger'
+                role = 'Unassigned'
             canon = ''
             preset = getattr(sus, 'preset', '')
             if preset and preset in POOL:
                 pv = POOL[preset]
-                prole = pv.get('role', 'Stranger')
+                prole = pv.get('role', '') or 'Unassigned'
                 prel = pv.get('relation', '')
                 if role == prole and (role != 'Relative' or (getattr(sus, 'relation', '') or '') == prel):
                     canon = ' [canonical]'
@@ -721,12 +766,16 @@ class RelationshipsPanel(BoxLayout):
                         if getattr(sus, 'walk_on', False):
                             extra += f" (walk-on: {getattr(sus, 'walk_on_trigger', '') or 'EVIDENCE_FOUND'})"
                         lines.append(f'│  │  • {sus.name} [{key}]{canon}{extra}')
+                        for bl in bond_lines(sus):
+                            lines.append(f'│  │    - {bl}')
             else:
                 for key, sus, canon in members:
                     extra = ''
                     if getattr(sus, 'walk_on', False):
                         extra += f" (walk-on: {getattr(sus, 'walk_on_trigger', '') or 'EVIDENCE_FOUND'})"
                     lines.append(f'│  • {sus.name} [{key}]{canon}{extra}')
+                    for bl in bond_lines(sus):
+                        lines.append(f'│    - {bl}')
         lines.append('')
         lines.append('Tree updates whenever a cast member or relationship changes.')
         scroll = ScrollView(size_hint=(1, 1), do_scroll_x=False)

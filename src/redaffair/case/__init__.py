@@ -28,6 +28,7 @@ class Suspect:
     alibi: str = ""
     description: str = ""
     room_assignment: str = ""
+    bonds: List[Dict[str, str]] = field(default_factory=list)
 
     def __getitem__(self, key):
         return getattr(self, key)

@@ -113,27 +113,54 @@ RETIRED_AS_KILLER = {
 # roles/relations are defaults.
 CANONICAL = {
     # Legacy (Diner)
-    "marcus":    {"age": 27, "role": "Contractor", "relation": ""},
-    "napoleon":  {"age": 32, "role": "Customer",   "relation": ""},
-    "cleopatra": {"age": 30, "role": "Customer",   "relation": ""},
-    "thatcher":  {"age": 43, "role": "Enemy",      "relation": ""},
-    "janitor":   {"age": 46, "role": "Contractor", "relation": ""},
-    "cook":      {"age": 22, "role": "Friend",     "relation": ""},
-    "patron":    {"age": 83, "role": "Customer",   "relation": ""},
+    "marcus":    {"age": 27, "role": "", "relation": "", "bonds": []},
+    "napoleon":  {"age": 32, "role": "", "relation": "", "bonds": []},
+    "cleopatra": {"age": 30, "role": "", "relation": "", "bonds": []},
+    "thatcher":  {"age": 43, "role": "", "relation": "", "bonds": []},
+    "janitor":   {"age": 46, "role": "", "relation": "", "bonds": []},
+    "cook":      {"age": 22, "role": "", "relation": "", "bonds": []},
+    "patron":    {"age": 83, "role": "", "relation": "", "bonds": []},
     # Extended
-    "valerius":  {"age": 33, "role": "Customer",   "relation": ""},
-    "seraphina": {"age": 30, "role": "Enemy",      "relation": ""},
-    "jax":       {"age": 25, "role": "Friend",     "relation": ""},
-    "elara":     {"age": 20, "role": "Relative",   "relation": "Sibling"},
-    "silas":     {"age": 36, "role": "Stranger",   "relation": ""},
-    "aria":      {"age": 31, "role": "Friend",     "relation": ""},
-    "magnus":    {"age": 38, "role": "Contractor", "relation": ""},
-    "lyra":      {"age": 24, "role": "Enemy",      "relation": ""},
-    "orion":     {"age": 25, "role": "Customer",   "relation": ""},
-    "cassius":   {"age": 22, "role": "Contractor", "relation": ""},
-    "nova":      {"age": 19, "role": "Relative",   "relation": "Cousin"},
-    "dr_aris":   {"age": 42, "role": "Contractor", "relation": ""},
-    "felix":     {"age": 23, "role": "Stranger",   "relation": ""},
+    "valerius":  {"age": 33, "role": "Stranger", "relation": "", "bonds": [
+        {"target": "seraphina", "label": "Brother of Seraphina"},
+        {"target": "aria", "label": "Aria's boyfriend"},
+    ]},
+    "seraphina": {"age": 30, "role": "Stranger", "relation": "", "bonds": [
+        {"target": "valerius", "label": "Sister to Valerius"},
+    ]},
+    "jax":       {"age": 25, "role": "Friend", "relation": "", "bonds": [
+        {"target": "cook", "label": "Adeline's boyfriend"},
+    ]},
+    "elara":     {"age": 20, "role": "Friend", "relation": "", "bonds": [
+        {"target": "cook", "label": "Adeline's roommate"},
+    ]},
+    "silas":     {"age": 36, "role": "Stranger", "relation": "", "bonds": []},
+    "aria":      {"age": 31, "role": "Friend", "relation": "", "bonds": [
+        {"target": "valerius", "label": "Valerius's girlfriend"},
+    ]},
+    "magnus":    {"age": 38, "role": "Relative", "relation": "Sibling", "bonds": [
+        {"target": "nova", "label": "Nova's older brother"},
+        {"target": "victim", "label": "Marsha Stone's brother"},
+    ]},
+    "lyra":      {"age": 24, "role": "Friend", "relation": "", "bonds": [
+        {"target": "orion", "label": "Orion's friend"},
+    ]},
+    "orion":     {"age": 25, "role": "Friend", "relation": "", "bonds": [
+        {"target": "lyra", "label": "Friend of Lyra"},
+        {"target": "cassius", "label": "Boyfriend to Cassius"},
+    ]},
+    "cassius":   {"age": 22, "role": "Friend", "relation": "", "bonds": [
+        {"target": "orion", "label": "Orion's boyfriend"},
+    ]},
+    "nova":      {"age": 19, "role": "Stranger", "relation": "", "bonds": [
+        {"target": "silas", "label": "Unknown acquaintance with Silas"},
+    ]},
+    "dr_aris":   {"age": 42, "role": "Stranger", "relation": "", "bonds": [
+        {"target": "nova", "label": "Nova's mother"},
+    ]},
+    "felix":     {"age": 23, "role": "Friend", "relation": "", "bonds": [
+        {"target": "nova", "label": "Nova's boyfriend"},
+    ]},
 }
 
 for _k, _meta in CANONICAL.items():
