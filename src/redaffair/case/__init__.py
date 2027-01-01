@@ -192,6 +192,7 @@ class Case:
     coercion_rules: List[CoercionRule] = field(default_factory=list)
     special_events: List[SpecialEvent] = field(default_factory=list)
     dialogue_nodes: List[DialogueNode] = field(default_factory=list)
+    dialogue_boilerplate: Dict[str, Dict[str, Any]] = field(default_factory=dict)
     victim: Optional[Victim] = None
     alibi_map: Dict[str, str] = field(default_factory=dict)
     walk_on_limit: int = 2
@@ -258,6 +259,7 @@ class Case:
             coercion_rules=coercion_rules,
             special_events=special_events,
             dialogue_nodes=dialogue_nodes,
+            dialogue_boilerplate=d.get("dialogue_boilerplate", {}),
             victim=victim,
             alibi_map=d.get("alibi_map", {}),
             walk_on_limit=d.get("walk_on_limit", 2),

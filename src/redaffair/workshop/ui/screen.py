@@ -1441,6 +1441,8 @@ class CoercionEditorPanel(BoxLayout):
 
 class DialogueEditorPanel(BoxLayout):
     CATEGORIES = ['introduction', 'alibi', 'motive', 'gossip', 'confrontation', 'fight', 'surrender', 'cuff', 'reaction_evidence', 'reaction_event', 'reaction_suspect']
+    BP_KINDS = [('introduction', 'Introduction'), ('seen_anything', 'Seen Anything'),
+                ('about_victim', 'About Victim'), ('about_other', 'About Others')]
 
     def __init__(self, case, **kwargs):
         super().__init__(orientation='horizontal', spacing=8, **kwargs)
@@ -1448,6 +1450,9 @@ class DialogueEditorPanel(BoxLayout):
         self.selected_kind = 'node'
         self.selected_id = case.dialogue_nodes[0].node_id if case.dialogue_nodes else None
         self.selected_gossip = None
+        self.bp_speaker = None
+        self.bp_kind = 'introduction'
+        self._loading = False
 
         left = BoxLayout(orientation='vertical', size_hint_x=0.34, spacing=8)
         header = _make_header('DIALOGUE', self._add_node)
@@ -1489,6 +1494,22 @@ class DialogueEditorPanel(BoxLayout):
         delete_btn.bind(on_press=self._delete_node)
         self.node_box.add_widget(delete_btn)
 
+        self.bp_box = BoxLayout(orientation='vertical', spacing=10, size_hint_y=None)
+        self.bp_box.bind(minimum_height=self.bp_box.setter('height'))
+        self.bp_title = Label(text='BOILERPLATE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=32, halign='left', valign='middle')
+        self.bp_title.bind(size=lambda inst, size: setattr(inst, 'text_size', (size[0], size[1])))
+        self.bp_target_spinner = Spinner(text='', values=[], font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
+        self.bp_target_spinner.bind(text=self._on_bp_target)
+        self.bp_text_input = _StableInput(font_name=_font(), font_size='16sp', multiline=True, size_hint_y=None, height=180)
+        self.bp_box.add_widget(self.bp_title)
+        self.bp_box.add_widget(Label(text='ABOUT', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.bp_box.add_widget(self.bp_target_spinner)
+        self.bp_box.add_widget(Label(text='TEXT', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.bp_box.add_widget(self.bp_text_input)
+        save_bp = Button(text='SAVE BOILERPLATE', font_name=_font(), font_size='16sp', background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1), size_hint_y=None, height=56)
+        save_bp.bind(on_press=self._save_bp)
+        self.bp_box.add_widget(save_bp)
+
         self.gossip_box = BoxLayout(orientation='vertical', spacing=10, size_hint_y=None)
         self.gossip_box.bind(minimum_height=self.gossip_box.setter('height'))
         self.gossip_speaker_label = Label(text='-', font_name=_font(), font_size='14sp', color=(0.8, 0.8, 0.8, 1), size_hint_y=None, height=32, halign='left', valign='middle')
@@ -1517,6 +1538,21 @@ class DialogueEditorPanel(BoxLayout):
         self._refresh_list()
         self._load_selected()
 
+    def _bp_data(self, key):
+        bp = self.case.dialogue_boilerplate.get(key)
+        if not isinstance(bp, dict):
+            bp = {}
+            self.case.dialogue_boilerplate[key] = bp
+        if not isinstance(bp.get('about_others'), dict):
+            bp['about_others'] = {}
+        return bp
+
+    def _bp_filled(self, key, kind):
+        bp = self._bp_data(key)
+        if kind == 'about_other':
+            return any((v or '').strip() for v in bp.get('about_others', {}).values())
+        return bool((bp.get(kind) or '').strip())
+
     def _cast_choices(self):
         return [(f"{k}: {s.name}", k) for k, s in self.case.suspects.items()]
 
@@ -1533,25 +1569,33 @@ class DialogueEditorPanel(BoxLayout):
         return None
 
     def _show_editor(self, kind):
-        if self.node_box in self._right_box().children and kind != 'node':
-            self._right_box().remove_widget(self.node_box)
-        if self.gossip_box in self._right_box().children and kind != 'gossip':
-            self._right_box().remove_widget(self.gossip_box)
-        box = self.node_box if kind == 'node' else self.gossip_box
-        if box not in self._right_box().children:
-            self._right_box().add_widget(box)
+        boxes = {'node': self.node_box, 'gossip': self.gossip_box, 'bp': self.bp_box}
+        for k, box in boxes.items():
+            if k != kind and box in self.right_box.children:
+                self.right_box.remove_widget(box)
+        box = boxes[kind]
+        if box not in self.right_box.children:
+            self.right_box.add_widget(box)
 
     def _right_box(self):
-        return getattr(self, 'right_box', None)
+        return self.right_box
 
     def _refresh_list(self):
         self.list_box.clear_widgets()
         for key, sus in self.case.suspects.items():
-            hdr = Label(text=(sus.name or key) + (" [KILLER]" if key == self.case.killer_key else ''),
+            first = ((sus.name or key).split() or [key])[0]
+            hdr = Label(text=first + (" [KILLER]" if key == self.case.killer_key else ''),
                         font_name=_font(), font_size='15sp', color=(1, 0, 0, 1),
                         size_hint_y=None, height=34, halign='left', valign='middle')
             hdr.bind(size=lambda inst, size: setattr(inst, 'text_size', (size[0], size[1])))
             self.list_box.add_widget(hdr)
+            for kind, label in self.BP_KINDS:
+                mark = ' *' if self._bp_filled(key, kind) else ''
+                b = Button(text=f"  {label}{mark}", font_name=_font(), font_size='14sp',
+                           background_color=(0.06, 0.16, 0.1, 1) if (self.selected_kind == 'bp' and self.bp_speaker == key and self.bp_kind == kind) else (0.08, 0.14, 0.1, 1),
+                           color=(0.95, 0.93, 0.86, 1), size_hint_y=None, height=42)
+                b.bind(on_press=lambda inst, k=key, kd=kind: self._select_bp(k, kd))
+                self.list_box.add_widget(b)
             for node in self.case.dialogue_nodes:
                 if self._match_suspect_key(node.speaker) == key:
                     btn = Button(text=f"  {node.node_id} {node.category}", font_name=_font(), font_size='14sp',
@@ -1582,6 +1626,65 @@ class DialogueEditorPanel(BoxLayout):
                              background_color=(0.1, 0.1, 0.1, 1), color=(0.95, 0.93, 0.86, 1), size_hint_y=None, height=44)
                 btn.bind(on_press=lambda inst, nid=node.node_id: self._select(nid))
                 self.list_box.add_widget(btn)
+
+    def _bp_targets(self, key):
+        sus = self.case.suspects.get(key)
+        out = []
+        for b in (getattr(sus, 'bonds', []) or []):
+            t = (b.get('target') or '').strip()
+            if t and t in self.case.suspects and t != key and t not in out:
+                out.append(t)
+        for t in (self.case.dialogue_boilerplate.get(key, {}) or {}).get('about_others', {}).keys():
+            if t in self.case.suspects and t != key and t not in out:
+                out.append(t)
+        return out
+
+    def _select_bp(self, key, kind):
+        self.selected_kind = 'bp'
+        self.bp_speaker = key
+        self.bp_kind = kind
+        self._loading = True
+        sus = self.case.suspects.get(key)
+        name = (sus.name if sus else key).split()[0] if sus else key
+        label = dict(self.BP_KINDS).get(kind, kind)
+        self.bp_title.text = f"{label.upper()} — {name}"
+        if kind == 'about_other':
+            targets = self._bp_targets(key)
+            self.bp_target_spinner.values = targets if targets else ['']
+        self._loading = False
+        if kind == 'about_other':
+            targets = self._bp_targets(key)
+            self.bp_target_spinner.disabled = False
+            self.bp_target_spinner.text = targets[0] if targets else ''
+            self._on_bp_target(self.bp_target_spinner, self.bp_target_spinner.text)
+        else:
+            self.bp_target_spinner.disabled = True
+            self.bp_text_input.text = (self._bp_data(key).get(kind) or '')
+        self._show_editor('bp')
+        self._refresh_list()
+
+    def _on_bp_target(self, spinner, text):
+        if self._loading:
+            return
+        if self.bp_kind != 'about_other' or not self.bp_speaker:
+            return
+        t = text.strip()
+        bp = self._bp_data(self.bp_speaker)
+        self.bp_text_input.text = bp.get('about_others', {}).get(t, '')
+
+    def _save_bp(self, instance):
+        key = self.bp_speaker
+        if not key:
+            return
+        bp = self._bp_data(key)
+        txt = self.bp_text_input.text.strip()
+        if self.bp_kind == 'about_other':
+            t = self.bp_target_spinner.text.strip()
+            if t:
+                bp['about_others'][t] = txt
+        else:
+            bp[self.bp_kind] = txt
+        self._refresh_list()
 
     def _select(self, node_id):
         self.selected_kind = 'node'
@@ -1660,6 +1763,8 @@ class DialogueEditorPanel(BoxLayout):
         speaker = ''
         if self.selected_kind == 'gossip' and self.selected_gossip:
             speaker = self.selected_gossip
+        elif self.selected_kind == 'bp' and self.bp_speaker:
+            speaker = self.bp_speaker
         self.case.dialogue_nodes.append(DialogueNode(node_id=node_id, category='introduction', speaker=speaker, target='', text=''))
         self.selected_kind = 'node'
         self.selected_id = node_id
@@ -1672,6 +1777,7 @@ class DialogueEditorPanel(BoxLayout):
         self.selected_kind = 'node'
         self._refresh_list()
         self._load_selected()
+
 
 class EventsEditorPanel(BoxLayout):
     EVENT_TYPES = ['BLACKOUT', 'UNEXPECTED_VISITOR', 'DECOMPRESSION', 'CONFESSION', 'SUSPECT_ESCAPE', 'LOCKDOWN']

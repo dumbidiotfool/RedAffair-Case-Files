@@ -218,36 +218,121 @@ def play_case(case_id):
         if current not in locations or key not in locations[current].suspects or key in hidden_walkons:
             print(f"{first_name(sus.name)} isn't here.")
             return
-        print(f"\nYou approach {first_name(sus.name)}.")
+        who = first_name(sus.name)
+        board = getattr(case, "dialogue_boilerplate", None)
+        bp = board.get(key, {}) if isinstance(board, dict) else {}
+        if not isinstance(bp, dict):
+            bp = {}
+        others = bp.get("about_others") if isinstance(bp.get("about_others"), dict) else {}
+
+        def ask_alibi():
+            for iid, item in items.items():
+                if getattr(item, "acquisition", "") != "ask" or getattr(item, "item_type", "") != "alibi":
+                    continue
+                room = (getattr(item, "room", "") or "").strip().lower()
+                if room in (key.lower(), (sus.name or "").lower(), who.lower()):
+                    print(f"{who}: {item.prose}")
+                    add_clue(item.item_id)
+                    return
+            print(f"{who} doesn't have anything to add about that.")
+
+        def ask_motive():
+            for iid, item in items.items():
+                if getattr(item, "acquisition", "") != "ask" or getattr(item, "item_type", "") != "motive":
+                    continue
+                room = (getattr(item, "room", "") or "").strip().lower()
+                if room in (key.lower(), (sus.name or "").lower(), who.lower()):
+                    print(f"{who}: {item.prose}")
+                    add_clue(item.item_id)
+                    return
+            print(f"{who} doesn't have anything to add about that.")
+
+        def ask_victim():
+            line = (bp.get("about_victim") or "").strip()
+            print(f"{who}: {line}" if line else f"{who} doesn't have anything to add about that.")
+
+        def ask_others():
+            targets = []
+            for b in (getattr(sus, "bonds", []) or []):
+                t = (b.get("target") or "").strip()
+                if t in suspects and t != key and t not in targets:
+                    targets.append(t)
+            for t in others.keys():
+                if t in suspects and t != key and t not in targets:
+                    targets.append(t)
+            gossip = getattr(case, "MOTIVE_GOSSIP", {}) or {}
+            if key in gossip:
+                t = gossip[key][0]
+                if t in suspects and t != key and t not in targets:
+                    targets.append(t)
+            if not targets:
+                print(f"{who} doesn't have anything to add about that.")
+                return
+            while True:
+                print("0. Back")
+                for i, t in enumerate(targets, 1):
+                    print(f"{i}. About {first_name(suspects[t].name)}")
+                c = input("> ").strip()
+                if c == "0" or not c:
+                    return
+                if not c.isdigit() or not (1 <= int(c) <= len(targets)):
+                    print("That doesn't work.")
+                    continue
+                t = targets[int(c) - 1]
+                line = (others.get(t) or "").strip()
+                clue = ""
+                if not line and key in gossip and gossip[key][0] == t:
+                    line = (gossip[key][1] or "").strip()
+                    clue = (gossip[key][2] or "").strip()
+                if line:
+                    print(f"{who}: {line}")
+                    if clue:
+                        add_clue(clue)
+                else:
+                    print(f"{who} doesn't have anything to add about that.")
+                return
+
+        def ask_menu():
+            while True:
+                print("0. Back")
+                print("1. About Others")
+                print("2. About Alibi")
+                print("3. About Motive")
+                print("4. About Victim")
+                c = input("> ").strip()
+                if c == "0" or not c:
+                    return
+                if c == "1":
+                    ask_others()
+                elif c == "2":
+                    ask_alibi()
+                elif c == "3":
+                    ask_motive()
+                elif c == "4":
+                    ask_victim()
+                else:
+                    print("That doesn't work.")
+
+        print(f"\nYou approach {who}.")
         while True:
             opts = []
             labels = []
             if getattr(sus, "role", ""):
                 opts.append(("relationship", None))
                 labels.append("Relationship w/ Victim")
-            nodes = []
+            if (bp.get("introduction") or "").strip():
+                opts.append(("line", bp.get("introduction")))
+                labels.append("Introduction")
+            if (bp.get("seen_anything") or "").strip():
+                opts.append(("line", bp.get("seen_anything")))
+                labels.append("Seen Anything")
+            opts.append(("ask", None))
+            labels.append("Ask")
             for node in case.dialogue_nodes:
                 sp = (node.speaker or "").strip().lower()
-                if sp in (key.lower(), (sus.name or "").lower(), first_name(sus.name).lower()):
-                    nodes.append(node)
+                if sp in (key.lower(), (sus.name or "").lower(), who.lower()):
                     opts.append(("node", node))
                     labels.append(f"{node.category} ({node.node_id})")
-            ask_map = {}
-            labels.append("Ask about alibi")
-            opts.append(("ask_none", "alibi"))
-            labels.append("Ask about motive")
-            opts.append(("ask_none", "motive"))
-            for iid, item in items.items():
-                if getattr(item, "acquisition", "") != "ask":
-                    continue
-                if getattr(item, "item_type", "") not in ("alibi", "motive"):
-                    continue
-                room = (getattr(item, "room", "") or "").strip().lower()
-                if room in (key.lower(), (sus.name or "").lower(), first_name(sus.name).lower()):
-                    label = f"Ask about {item.item_type}"
-                    labels.append(label)
-                    opts.append(("item", item))
-                    ask_map[len(opts) - 1] = iid
             print("0. Step away")
             for i, label in enumerate(labels, 1):
                 print(f"{i}. {label}")
@@ -259,14 +344,13 @@ def play_case(case_id):
                 continue
             kind, payload = opts[int(choice) - 1]
             if kind == "relationship":
-                print(f"{first_name(sus.name)}: \"{relationship_line(sus)}\"")
+                print(f"{who}: \"{relationship_line(sus)}\"")
+            elif kind == "line":
+                print(f"{who}: {payload}")
             elif kind == "node":
-                print(f"{first_name(sus.name)}: {payload.text}")
-            elif kind == "ask_none":
-                print(f"{first_name(sus.name)} doesn't have anything to add about that.")
-            elif kind == "item":
-                print(f"{first_name(sus.name)}: {payload.prose}")
-                add_clue(payload.item_id)
+                print(f"{who}: {payload.text}")
+            elif kind == "ask":
+                ask_menu()
 
     def look():
         print("##CLEARSCREEN##")
