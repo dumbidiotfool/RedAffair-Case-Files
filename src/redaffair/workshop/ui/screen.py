@@ -135,7 +135,8 @@ class WorkshopScreen(Screen):
         rail.bind(size=self._update_rail_bg, pos=self._update_rail_bg)
 
         title = Label(text='WORKSHOP', font_name=self._font, font_size='22sp',
-                      color=(1, 0, 0, 1), size_hint_y=None, height=60)
+                      color=(1, 0, 0, 1), size_hint_y=None, height=60,
+                      padding=[5, 0, 0, 0])
         rail.add_widget(title)
 
         back = Button(text='MENU', font_name=self._font, font_size='15sp',
