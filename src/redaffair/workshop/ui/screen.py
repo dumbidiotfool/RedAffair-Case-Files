@@ -699,8 +699,17 @@ class CastEditorPanel(BoxLayout):
     def _save(self, instance):
         sus = self.case.suspects.get(self.selected_key)
         if not sus:
-            self.status.text = 'No cast member selected.'
-            return
+            if len(self.case.suspects) >= self.case.cast_limit:
+                self.status.text = 'Cast limit reached.'
+                return
+            idx = len(self.case.suspects) + 1
+            key = f"cast_{idx}"
+            while key in self.case.suspects:
+                idx += 1
+                key = f"cast_{idx}"
+            sus = Suspect(name=self.name_input.text.strip() or f'Cast {idx}', role='Stranger')
+            self.case.suspects[key] = sus
+            self.selected_key = key
         try:
             established = self.mode_spinner.text == 'Established'
             pool_entry = None
