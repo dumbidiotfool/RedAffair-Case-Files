@@ -45,6 +45,9 @@ class RainStreetBackground(Widget):
         self._sign = None
         self._lamp_colors = []
         self._smoke = []
+        self._exhale = []
+        self._exhale_timer = 4.0
+        self._exhale_start = -10.0
         self._smoker = None
         self._armed = None
         self._armed_timer = 0.0
@@ -139,6 +142,7 @@ class RainStreetBackground(Widget):
         self._drops = []
         self._walkers = []
         self._smoke = []
+        self._exhale = []
         self._lamp_colors = []
         self._sign = None
         self._smoker = None
@@ -265,7 +269,7 @@ class RainStreetBackground(Widget):
             speed = size * (0.36 + rng.random() * 0.22)
             specs.append({'x': x, 'dir': dir_, 'speed': speed, 'base_y': base_y,
                           'size': size, 'kind': kind})
-        specs.sort(key=lambda spec: spec['base_y'])
+        specs.sort(key=lambda spec: spec['base_y'], reverse=True)
         sm = None
         for spec in specs:
             w = self._make_walker(rng, spec['x'], spec['dir'], spec['speed'],
@@ -283,12 +287,18 @@ class RainStreetBackground(Widget):
         }
         tip_x = self._smoker['tip_x']
         tip_y = self._smoker['tip_y']
-        for i in range(6):
+        for i in range(9):
             with self.canvas:
                 c = self._c(0.72, 0.75, 0.78, 0.0)
-                ln = Line(points=[tip_x, tip_y, tip_x, tip_y], width=1.5 + i * 0.25,
+                ln = Line(points=[tip_x, tip_y, tip_x, tip_y], width=1.3 + i * 0.22,
                           cap='round')
-            self._smoke.append({'color': c, 'line': ln, 'offset': i / 6.0})
+            self._smoke.append({'color': c, 'line': ln, 'offset': i / 9.0})
+        for i in range(5):
+            with self.canvas:
+                c = self._c(0.80, 0.83, 0.86, 0.0)
+                ln = Line(points=[tip_x, tip_y, tip_x, tip_y], width=2.6 + i * 0.5,
+                          cap='round')
+            self._exhale.append({'color': c, 'line': ln, 'offset': i / 5.0})
 
         # armed passerby (inactive until spawned)
         d = 0.72
@@ -524,11 +534,13 @@ class RainStreetBackground(Widget):
 
         if kind == 'smoker':
             w['arm2'].points = [wx(0.10), wy(0.70), wx(0.145), wy(0.860)]
-            mx, my = wx(0.058), wy(0.882)
-            tx, ty = wx(0.152), wy(0.892)
+            mx, my = wx(0.058), wy(0.884)
+            tx, ty = wx(0.150), wy(0.874)
             w['cig_line'].points = [mx, my, tx, ty]
-            w['cig_line'].width = max(1.6, S * 0.014)
-            tip_r = S * 0.010
+            w['cig_line'].width = max(1.4, S * 0.0115)
+            tip_r = S * 0.0085
+            self._smoker['mouth_x'] = mx
+            self._smoker['mouth_y'] = my
             w['cig_tip'].pos = (tx - tip_r, ty - tip_r)
             w['cig_tip'].size = (tip_r * 2.0, tip_r * 2.0)
             self._smoker['tip_x'] = tx
@@ -585,6 +597,10 @@ class RainStreetBackground(Widget):
             w['weapon_line'].width = max(1.5, S * 0.010)
             w['weapon_line'].points = [hand_x + d * S * 0.025, hand_y + S * 0.006,
                                        tip_x, tip_y]
+            self._set_color(w['weapon_color3'], 0.55, 0.58, 0.62, 0.95)
+            w['weapon_line3'].width = max(2, S * 0.016)
+            w['weapon_line3'].points = [hand_x + d * S * 0.018, hand_y - S * 0.022,
+                                        hand_x + d * S * 0.018, hand_y + S * 0.032]
         elif weapon == 'gun':
             self._set_color(w['weapon_color'], 0.58, 0.64, 0.72, 0.95)
             w['weapon_line'].width = max(2, S * 0.028)
@@ -620,6 +636,21 @@ class RainStreetBackground(Widget):
                                         hand_x + d * S * 0.030, hand_y + S * 0.006]
             wedge(hand_x + d * S * 0.030, hand_y + S * 0.006,
                   hand_x + d * S * 0.300, hand_y + S * 0.060, S * 0.030)
+            self._set_color(w['weapon_color3'], 0.34, 0.23, 0.13, 0.90)
+            w['weapon_line3'].width = max(1, S * 0.008)
+            bx0, by0 = hand_x + d * S * 0.045, hand_y + S * 0.008
+            bx1, by1 = hand_x + d * S * 0.290, hand_y + S * 0.056
+            ax_dx, ax_dy = bx1 - bx0, by1 - by0
+            ax_len = math.hypot(ax_dx, ax_dy) or 1.0
+            nx, ny = -ax_dy / ax_len, ax_dx / ax_len
+            pts = []
+            for kk in range(5):
+                u = 0.14 + kk * 0.18
+                px = bx0 + ax_dx * u
+                py = by0 + ax_dy * u
+                hw = S * (0.012 + 0.020 * u)
+                pts.extend([px + nx * hw, py + ny * hw, px - nx * hw, py - ny * hw])
+            w['weapon_line3'].points = pts
         w['weapon_color'].rgba = (w['weapon_color'].rgba[0],
                                   w['weapon_color'].rgba[1],
                                   w['weapon_color'].rgba[2], 0.95)
@@ -656,6 +687,15 @@ class RainStreetBackground(Widget):
             sign['pupil'].size = (sign['eh'] * 0.36,
                                   sign['eh'] * 0.36 * max(0.08, open_amt))
 
+        # exhale timer
+        if not hasattr(self, '_exhale_timer'):
+            self._exhale_timer = 4.0
+            self._exhale_start = -10.0
+        self._exhale_timer -= dt
+        if self._exhale_timer <= 0:
+            self._exhale_timer = random.uniform(5.0, 13.0)
+            self._exhale_start = t
+
         # cigarette smoke
         smoker = self._smoker
         if smoker and self._smoke:
@@ -673,6 +713,29 @@ class RainStreetBackground(Widget):
                 puff['line'].points = pts
                 alpha = 0.48 * math.sin(math.pi * prog) * (1.0 - 0.45 * prog)
                 self._set_color(puff['color'], 0.72, 0.76, 0.80, max(0.0, alpha))
+
+        if smoker and self._exhale:
+            age = t - self._exhale_start
+            if 0.0 <= age <= 2.4:
+                mx = smoker.get('mouth_x', smoker['tip_x'])
+                my = smoker.get('mouth_y', smoker['tip_y'])
+                size = smoker['size']
+                for i, puff in enumerate(self._exhale):
+                    prog = (age / 2.4 + puff['offset'] * 0.35) % 1.0
+                    pts = []
+                    segs = 6
+                    for j in range(segs + 1):
+                        u = prog * (0.25 + 0.75 * (j / segs))
+                        yy = my + u * size * (0.9 + 0.5 * age)
+                        xx = mx + size * 0.18 * prog + math.sin(u * 7.0 + age * 3.0 + i * 1.7) * (5.0 + 20.0 * u)
+                        pts.extend((xx, yy))
+                    puff['line'].points = pts
+                    fade = max(0.0, 1.0 - age / 2.4)
+                    alpha = 0.55 * math.sin(math.pi * min(1.0, prog + 0.15)) * fade
+                    self._set_color(puff['color'], 0.80, 0.83, 0.86, max(0.0, alpha))
+            else:
+                for puff in self._exhale:
+                    puff['line'].points = [0, 0, 0, 0]
 
         # walkers
         ws = self._walk_scale

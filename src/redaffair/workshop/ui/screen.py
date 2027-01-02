@@ -23,6 +23,40 @@ from ...case.cast import LEGACY, EXTENDED
 from ..verifier import verify_gates, validate_import
 
 
+from kivy.effects.dampedscroll import DampedScrollEffect
+
+
+class _MicroSpring(DampedScrollEffect):
+    edge_damping = 0.9
+    spring_constant = 14.0
+    min_overscroll = 0.1
+
+    def on_value(self, *args):
+        scroll_min, scroll_max = self.min, self.max
+        if scroll_min > scroll_max:
+            scroll_min, scroll_max = scroll_max, scroll_min
+        limit = 8.0
+        v = self.value
+        if v < scroll_min - limit:
+            self.value = scroll_min - limit
+            return
+        if v > scroll_max + limit:
+            self.value = scroll_max + limit
+            return
+        if v < scroll_min:
+            self.overscroll = v - scroll_min
+        elif v > scroll_max:
+            self.overscroll = v - scroll_max
+        else:
+            self.overscroll = 0
+        self.scroll = self.value
+
+
+def _scroll_view(*args, **kwargs):
+    kwargs.setdefault('effect_cls', _MicroSpring)
+    return ScrollView(*args, **kwargs)
+
+
 class _StableInput(TextInput):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -313,7 +347,12 @@ class WorkshopScreen(Screen):
         if key == 'home':
             return HomePanel(case=self.case)
         if key == 'cast':
-            return CastEditorPanel(case=self.case)
+            wrap = FloatLayout(size_hint=(1, 1))
+            panel = CastEditorPanel(case=self.case)
+            panel.size_hint = (1, 1)
+            panel.pos_hint = {'x': 0, 'y': 0.2}
+            wrap.add_widget(panel)
+            return wrap
         if key == 'relationships':
             return RelationshipsPanel(case=self.case)
         if key == 'location':
@@ -423,13 +462,13 @@ class CastEditorPanel(BoxLayout):
 
         self.list_box = BoxLayout(orientation='vertical', spacing=2, size_hint_y=None)
         self.list_box.bind(minimum_height=self.list_box.setter('height'))
-        scroll = ScrollView(size_hint=(1, 1))
+        scroll = _scroll_view(size_hint=(1, 1))
         scroll.add_widget(self.list_box)
         left.add_widget(scroll)
 
-        right = BoxLayout(orientation='vertical', spacing=6, padding=[10, 0, 0, 0], size_hint_y=None)
+        right = BoxLayout(orientation='vertical', spacing=6, padding=[10, 0, 0, 160], size_hint_y=None)
         right.bind(minimum_height=right.setter('height'))
-        right_scroll = ScrollView(size_hint=(1, 1))
+        right_scroll = _scroll_view(size_hint=(1, 1))
         right_scroll.add_widget(right)
 
         self.mode_spinner = Spinner(text='Custom', values=['Custom', 'Established'], font_name=_font(), font_size='16sp', size_hint_y=None, height=56)
@@ -820,7 +859,7 @@ class RelationshipsPanel(BoxLayout):
                         lines.append(f'│    - {bl}')
         lines.append('')
         lines.append('Tree updates whenever a cast member or relationship changes.')
-        scroll = ScrollView(size_hint=(1, 1), do_scroll_x=False)
+        scroll = _scroll_view(size_hint=(1, 1), do_scroll_x=False)
         content = BoxLayout(orientation='vertical', size_hint_y=None, padding=[6, 6, 6, 6])
         content.bind(minimum_height=content.setter('height'))
         lbl = Label(text='\n'.join(lines), font_name=_font(), font_size='16sp',
@@ -875,7 +914,7 @@ class LocationEditorPanel(BoxLayout):
         self.add_widget(_cap('SAVED ROOMS', size='14sp', color=(1, 0, 0, 1)))
         self.saved_box = BoxLayout(orientation='vertical', spacing=4, size_hint_y=None)
         self.saved_box.bind(minimum_height=self.saved_box.setter('height'))
-        saved_scroll = ScrollView(size_hint=(1, 1), do_scroll_x=False)
+        saved_scroll = _scroll_view(size_hint=(1, 1), do_scroll_x=False)
         saved_scroll.add_widget(self.saved_box)
         self.add_widget(saved_scroll)
 
@@ -1060,13 +1099,13 @@ class EvidenceEditorPanel(BoxLayout):
 
         self.list_box = BoxLayout(orientation='vertical', spacing=4, size_hint_y=None)
         self.list_box.bind(minimum_height=self.list_box.setter('height'))
-        scroll = ScrollView(size_hint=(1, 1))
+        scroll = _scroll_view(size_hint=(1, 1))
         scroll.add_widget(self.list_box)
         left.add_widget(scroll)
 
         right = BoxLayout(orientation='vertical', spacing=10, padding=[14, 6, 0, 0], size_hint_y=None)
         right.bind(minimum_height=right.setter('height'))
-        right_scroll = ScrollView(size_hint=(1, 1))
+        right_scroll = _scroll_view(size_hint=(1, 1))
         right_scroll.add_widget(right)
 
         self.id_label = _cap('-', size='14sp', color=(0.8, 0.8, 0.8, 1))
@@ -1374,7 +1413,7 @@ class CoercionEditorPanel(BoxLayout):
 
         self.list_box = BoxLayout(orientation='vertical', spacing=2, size_hint_y=None)
         self.list_box.bind(minimum_height=self.list_box.setter('height'))
-        scroll = ScrollView(size_hint=(1, 1))
+        scroll = _scroll_view(size_hint=(1, 1))
         scroll.add_widget(self.list_box)
         left.add_widget(scroll)
 
@@ -1478,14 +1517,14 @@ class DialogueEditorPanel(BoxLayout):
 
         self.list_box = BoxLayout(orientation='vertical', spacing=4, size_hint_y=None)
         self.list_box.bind(minimum_height=self.list_box.setter('height'))
-        scroll = ScrollView(size_hint=(1, 1))
+        scroll = _scroll_view(size_hint=(1, 1))
         scroll.add_widget(self.list_box)
         left.add_widget(scroll)
 
         right = BoxLayout(orientation='vertical', spacing=10, padding=[14, 6, 0, 0], size_hint_y=None)
         right.bind(minimum_height=right.setter('height'))
         self.right_box = right
-        right_scroll = ScrollView(size_hint=(1, 1))
+        right_scroll = _scroll_view(size_hint=(1, 1))
         right_scroll.add_widget(right)
 
         self.node_box = BoxLayout(orientation='vertical', spacing=10, size_hint_y=None)
@@ -1812,7 +1851,7 @@ class EventsEditorPanel(BoxLayout):
 
         self.list_box = BoxLayout(orientation='vertical', spacing=2, size_hint_y=None)
         self.list_box.bind(minimum_height=self.list_box.setter('height'))
-        scroll = ScrollView(size_hint=(1, 1))
+        scroll = _scroll_view(size_hint=(1, 1))
         scroll.add_widget(self.list_box)
         left.add_widget(scroll)
 
@@ -2008,7 +2047,7 @@ class NotepadPanel(BoxLayout):
                 clue_count += 1
         if clue_count == 0:
             clues_box.add_widget(center('No clues.', (0.5, 0.5, 0.5, 1), '14sp', 32))
-        clues_scroll = ScrollView(size_hint=(1, 1), do_scroll_x=False)
+        clues_scroll = _scroll_view(size_hint=(1, 1), do_scroll_x=False)
         clues_scroll.add_widget(clues_box)
 
         evidence_box = BoxLayout(orientation='vertical', spacing=7, size_hint_y=None, padding=[6, 4, 6, 4])
@@ -2028,7 +2067,7 @@ class NotepadPanel(BoxLayout):
                     ev_count += 1
             if ev_count == 0:
                 evidence_box.add_widget(center('  (no evidence)', (0.5, 0.5, 0.5, 1), '14sp', 32))
-        evidence_scroll = ScrollView(size_hint=(1, 1), do_scroll_x=False)
+        evidence_scroll = _scroll_view(size_hint=(1, 1), do_scroll_x=False)
         evidence_scroll.add_widget(evidence_box)
 
         self.layout_blocks = [
@@ -2044,7 +2083,7 @@ class VerifyPanel(BoxLayout):
         self.case = case
         self.results_box = BoxLayout(orientation='vertical', spacing=7, size_hint_y=None)
         self.results_box.bind(minimum_height=self.results_box.setter('height'))
-        scroll = ScrollView(size_hint=(1, 1))
+        scroll = _scroll_view(size_hint=(1, 1))
         scroll.add_widget(self.results_box)
         self.add_widget(scroll)
 
