@@ -586,18 +586,18 @@ class RainStreetBackground(Widget):
             w['weapon_line'].points = [hand_x + d * S * 0.025, hand_y + S * 0.006,
                                        tip_x, tip_y]
         elif weapon == 'gun':
-            self._set_color(w['weapon_color'], 0.62, 0.68, 0.76, 0.96)
-            w['weapon_line'].width = max(3, S * 0.042)
-            w['weapon_line'].points = [hand_x - d * S * 0.020, hand_y + S * 0.012,
-                                       hand_x + d * S * 0.125, hand_y + S * 0.018]
-            self._set_color(w['weapon_color3'], 0.50, 0.56, 0.64, 0.96)
-            w['weapon_line3'].width = max(2, S * 0.022)
-            w['weapon_line3'].points = [hand_x + d * S * 0.060, hand_y + S * 0.006,
-                                        hand_x + d * S * 0.190, hand_y + S * 0.010]
-            self._set_color(w['weapon_color2'], 0.24, 0.25, 0.28, 0.96)
-            w['weapon_line2'].width = max(3, S * 0.046)
-            w['weapon_line2'].points = [hand_x + d * S * 0.006, hand_y - S * 0.004,
-                                        hand_x - d * S * 0.014, hand_y - S * 0.098]
+            self._set_color(w['weapon_color'], 0.58, 0.64, 0.72, 0.95)
+            w['weapon_line'].width = max(2, S * 0.028)
+            w['weapon_line'].points = [hand_x - d * S * 0.010, hand_y + S * 0.010,
+                                       hand_x + d * S * 0.100, hand_y + S * 0.014]
+            self._set_color(w['weapon_color3'], 0.44, 0.50, 0.58, 0.95)
+            w['weapon_line3'].width = max(1, S * 0.015)
+            w['weapon_line3'].points = [hand_x + d * S * 0.055, hand_y + S * 0.004,
+                                        hand_x + d * S * 0.155, hand_y + S * 0.008]
+            self._set_color(w['weapon_color2'], 0.22, 0.23, 0.26, 0.95)
+            w['weapon_line2'].width = max(2, S * 0.030)
+            w['weapon_line2'].points = [hand_x + d * S * 0.004, hand_y - S * 0.002,
+                                        hand_x - d * S * 0.010, hand_y - S * 0.068]
         elif weapon == 'pipe':
             self._set_color(w['weapon_color'], 0.66, 0.69, 0.73, 0.95)
             w['weapon_line'].width = max(3, S * 0.026)

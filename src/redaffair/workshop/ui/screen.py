@@ -43,6 +43,14 @@ FONT_PATH = str(Path(__file__).resolve().parents[2] / 'fonts' / 'veteran_typewri
 def _font():
     return FONT_PATH if Path(FONT_PATH).exists() else 'Roboto'
 
+def _cap(text, size='14sp', color=(1, 0, 0, 1)):
+    lbl = Label(text=text, font_name=_font(), font_size=size, color=color,
+                halign='left', valign='middle', size_hint_y=None, height=26)
+    lbl.bind(width=lambda inst, w: setattr(inst, 'text_size', (max(10, w), None)))
+    lbl.bind(texture_size=lambda inst, ts: setattr(inst, 'height', max(26, ts[1] + 4)))
+    return lbl
+
+
 def _make_header(title, on_add, height=60):
     header = FloatLayout(size_hint_y=None, height=height)
     lbl = Label(text=title, font_name=_font(), font_size='14sp', color=(1, 0, 0, 1),
@@ -165,8 +173,8 @@ class WorkshopScreen(Screen):
                                           'h': 1.0, 's': 1.0})
         self.section_block.set_content(self.content)
         host = FloatLayout(size_hint=(1, 1))
-        host.add_widget(self.rail_block)
         host.add_widget(self.section_block)
+        host.add_widget(self.rail_block)
         self.block_layer = FloatLayout(size_hint=(1, 1))
         host.add_widget(self.block_layer)
         self._extra_blocks = []
@@ -449,41 +457,41 @@ class CastEditorPanel(BoxLayout):
 
         self.role_wrap = BoxLayout(orientation='vertical', spacing=4, size_hint_y=None)
         self.role_wrap.bind(minimum_height=self.role_wrap.setter('height'))
-        self.role_wrap.add_widget(Label(text='ROLE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.role_wrap.add_widget(_cap('ROLE', size='14sp', color=(1, 0, 0, 1)))
         self.role_wrap.add_widget(self.role_spinner)
         self.relation_box = BoxLayout(orientation='vertical', spacing=4, size_hint_y=None)
         self.relation_box.bind(minimum_height=self.relation_box.setter('height'))
-        self.relation_box.add_widget(Label(text='RELATION', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.relation_box.add_widget(_cap('RELATION', size='14sp', color=(1, 0, 0, 1)))
         self.relation_box.add_widget(self.relation_spinner)
         self.role_wrap.add_widget(self.relation_box)
 
-        right.add_widget(Label(text='TYPE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(_cap('TYPE', size='14sp', color=(1, 0, 0, 1)))
         right.add_widget(self.mode_spinner)
-        right.add_widget(Label(text='ESTABLISHED CAST', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(_cap('ESTABLISHED CAST', size='14sp', color=(1, 0, 0, 1)))
         right.add_widget(self.est_spinner)
-        right.add_widget(Label(text='NAME', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(_cap('NAME', size='14sp', color=(1, 0, 0, 1)))
         right.add_widget(self.name_input)
-        right.add_widget(Label(text='ROOM', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(_cap('ROOM', size='14sp', color=(1, 0, 0, 1)))
         right.add_widget(self.room_spinner)
         right.add_widget(self.role_wrap)
-        right.add_widget(Label(text='AGE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(_cap('AGE', size='14sp', color=(1, 0, 0, 1)))
         right.add_widget(self.age_input)
-        right.add_widget(Label(text='BONDS (TARGET: LABEL, ONE PER LINE)', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(_cap('BONDS (TARGET: LABEL, ONE PER LINE)', size='14sp', color=(1, 0, 0, 1)))
         right.add_widget(self.bonds_input)
-        right.add_widget(Label(text='TRAITS (KILLER POOL, COMMA SEPARATED)', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(_cap('TRAITS (KILLER POOL, COMMA SEPARATED)', size='14sp', color=(1, 0, 0, 1)))
         right.add_widget(self.traits_input)
-        right.add_widget(Label(text='OBSERVABLE TRAITS (COMMA SEPARATED)', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(_cap('OBSERVABLE TRAITS (COMMA SEPARATED)', size='14sp', color=(1, 0, 0, 1)))
         right.add_widget(self.obs_traits_input)
-        right.add_widget(Label(text='CURSES (COMMA SEPARATED)', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(_cap('CURSES (COMMA SEPARATED)', size='14sp', color=(1, 0, 0, 1)))
         right.add_widget(self.curses_input)
-        right.add_widget(Label(text='MOTIVE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(_cap('MOTIVE', size='14sp', color=(1, 0, 0, 1)))
         right.add_widget(self.motive_input)
-        right.add_widget(Label(text='ALIBI', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(_cap('ALIBI', size='14sp', color=(1, 0, 0, 1)))
         right.add_widget(self.alibi_input)
-        right.add_widget(Label(text='EXAMINE DESCRIPTION', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(_cap('EXAMINE DESCRIPTION', size='14sp', color=(1, 0, 0, 1)))
         right.add_widget(self.description_input)
         right.add_widget(self.walkon_toggle)
-        right.add_widget(Label(text='WALK-ON TRIGGER', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(_cap('WALK-ON TRIGGER', size='14sp', color=(1, 0, 0, 1)))
         right.add_widget(self.walkon_trigger_spinner)
 
         save_btn = Button(text='SAVE CAST MEMBER', font_name=_font(), font_size='16sp', background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1), size_hint_y=None, height=56)
@@ -492,6 +500,10 @@ class CastEditorPanel(BoxLayout):
         delete_btn = Button(text='DELETE CAST', font_name=_font(), font_size='16sp', background_color=(0.2, 0, 0, 1), color=(1, 0, 0, 1), size_hint_y=None, height=56)
         delete_btn.bind(on_press=self._delete_cast)
         right.add_widget(delete_btn)
+        self.status = Label(text='', font_name=_font(), font_size='13sp', color=(0.8, 0.8, 0.8, 1),
+                            size_hint_y=None, height=34, halign='left', valign='middle')
+        self.status.bind(size=lambda inst, size: setattr(inst, 'text_size', (size[0], size[1])))
+        right.add_widget(self.status)
 
         self.add_widget(left)
         self.add_widget(right_scroll)
@@ -648,57 +660,62 @@ class CastEditorPanel(BoxLayout):
     def _save(self, instance):
         sus = self.case.suspects.get(self.selected_key)
         if not sus:
+            self.status.text = 'No cast member selected.'
             return
-        established = self.mode_spinner.text == 'Established'
-        pool_entry = None
-        if established:
-            if self._preset_key and self._preset_key in POOL:
-                pool_entry = POOL[self._preset_key]
+        try:
+            established = self.mode_spinner.text == 'Established'
+            pool_entry = None
+            if established:
+                if self._preset_key and self._preset_key in POOL:
+                    pool_entry = POOL[self._preset_key]
+                else:
+                    for pk, pv in POOL_ENTRIES:
+                        if pv.get('name') == self.est_spinner.text:
+                            pool_entry = pv
+                            self._preset_key = pk
+                            break
+            if pool_entry:
+                sus.preset = self._preset_key or ''
+                sus.name = pool_entry.get('name', sus.name)
+                sus.age = int(pool_entry.get('age', sus.age or 0))
             else:
-                for pk, pv in POOL_ENTRIES:
-                    if pv.get('name') == self.est_spinner.text:
-                        pool_entry = pv
-                        self._preset_key = pk
+                sus.preset = ''
+                sus.name = self.name_input.text.strip() or sus.name
+                try:
+                    sus.age = int(self.age_input.text.strip())
+                except Exception:
+                    pass
+            role = self.role_spinner.text or '(Unassigned)'
+            sus.role = '' if role == '(Unassigned)' else role
+            sus.relation = self.relation_spinner.text if sus.role == 'Relative' else ''
+            sus.bonds = self._parse_bonds(self.bonds_input.text)
+            traits = [t.strip() for t in self.traits_input.text.split(',') if t.strip()]
+            if pool_entry and not traits:
+                traits = list(self._preset_characteristics or pool_entry.get('characteristics', []))
+            sus.characteristics = traits
+            sus.traits = [t.strip() for t in self.obs_traits_input.text.split(',') if t.strip()]
+            curses = [t.strip() for t in self.curses_input.text.split(',') if t.strip()]
+            if pool_entry and not curses:
+                curses = list(self._preset_curses or pool_entry.get('curses', []))
+            sus.curses = curses
+            sus.motive = self.motive_input.text.strip()
+            sus.alibi = self.alibi_input.text.strip()
+            sus.description = self.description_input.text.strip()
+            sus.walk_on = self.walkon_toggle.state == 'down'
+            sus.walk_on_trigger = self.walkon_trigger_spinner.text if sus.walk_on else ''
+            room = self.room_spinner.text
+            if room != '(Unassigned)':
+                for r in rooms_for(self.case.location_set):
+                    if room_display(r) == room:
+                        room = r
                         break
-        if pool_entry:
-            sus.preset = self._preset_key or ''
-            sus.name = pool_entry.get('name', sus.name)
-            sus.age = int(pool_entry.get('age', sus.age or 0))
-        else:
-            sus.preset = ''
-            sus.name = self.name_input.text.strip() or sus.name
-            try:
-                sus.age = int(self.age_input.text.strip())
-            except Exception:
-                pass
-        role = self.role_spinner.text or '(Unassigned)'
-        sus.role = '' if role == '(Unassigned)' else role
-        sus.relation = self.relation_spinner.text if sus.role == 'Relative' else ''
-        sus.bonds = self._parse_bonds(self.bonds_input.text)
-        traits = [t.strip() for t in self.traits_input.text.split(',') if t.strip()]
-        if pool_entry and not traits:
-            traits = list(self._preset_characteristics or pool_entry.get('characteristics', []))
-        sus.characteristics = traits
-        sus.traits = [t.strip() for t in self.obs_traits_input.text.split(',') if t.strip()]
-        curses = [t.strip() for t in self.curses_input.text.split(',') if t.strip()]
-        if pool_entry and not curses:
-            curses = list(self._preset_curses or pool_entry.get('curses', []))
-        sus.curses = curses
-        sus.motive = self.motive_input.text.strip()
-        sus.alibi = self.alibi_input.text.strip()
-        sus.description = self.description_input.text.strip()
-        sus.walk_on = self.walkon_toggle.state == 'down'
-        sus.walk_on_trigger = self.walkon_trigger_spinner.text if sus.walk_on else ''
-        room = self.room_spinner.text
-        if room != '(Unassigned)':
-            for r in rooms_for(self.case.location_set):
-                if room_display(r) == room:
-                    room = r
-                    break
-        sus.room_assignment = '' if room == '(Unassigned)' else room
-        sync_cast_room(self.case, self.selected_key, sus.room_assignment)
-        self._sync_walkon_event(self.selected_key, sus)
-        self._refresh_list()
+            sus.room_assignment = '' if room == '(Unassigned)' else room
+            sync_cast_room(self.case, self.selected_key, sus.room_assignment)
+            self._sync_walkon_event(self.selected_key, sus)
+            self._refresh_list()
+            self.status.text = f'Saved Cast: {sus.name}'
+        except Exception as e:
+            self.status.text = f'Save failed: {e}'
 
     def _add_cast(self, instance):
         if len(self.case.suspects) >= self.case.cast_limit:
@@ -831,7 +848,7 @@ class LocationEditorPanel(BoxLayout):
         self.spinner.bind(text=self._on_set)
         self.add_widget(self.spinner)
 
-        self.add_widget(Label(text='ROOM', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.add_widget(_cap('ROOM', size='14sp', color=(1, 0, 0, 1)))
         self.room_spinner = Spinner(text='', values=[], font_name=_font(), font_size='16sp', size_hint_y=None, height=52)
         self.room_spinner.bind(text=self._on_room)
         self.add_widget(self.room_spinner)
@@ -842,7 +859,7 @@ class LocationEditorPanel(BoxLayout):
         self.assigned_label.bind(size=lambda inst, size: setattr(inst, 'text_size', (size[0], size[1])))
         self.add_widget(self.assigned_label)
 
-        self.add_widget(Label(text='ROOM PROSE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.add_widget(_cap('ROOM PROSE', size='14sp', color=(1, 0, 0, 1)))
         self.prose_input = _StableInput(font_name=_font(), font_size='15sp', multiline=True, size_hint_y=None, height=260)
         self.add_widget(self.prose_input)
 
@@ -855,7 +872,7 @@ class LocationEditorPanel(BoxLayout):
         self.status.bind(size=lambda i, s: setattr(i, 'text_size', (s[0], s[1])))
         self.add_widget(self.status)
 
-        self.add_widget(Label(text='SAVED ROOMS', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.add_widget(_cap('SAVED ROOMS', size='14sp', color=(1, 0, 0, 1)))
         self.saved_box = BoxLayout(orientation='vertical', spacing=4, size_hint_y=None)
         self.saved_box.bind(minimum_height=self.saved_box.setter('height'))
         saved_scroll = ScrollView(size_hint=(1, 1), do_scroll_x=False)
@@ -967,7 +984,7 @@ class MultiSelectField(BoxLayout):
         self.values = []
         self.excluded = set()
         self.on_change = on_change
-        self.add_widget(Label(text=title, font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.add_widget(_cap(title, size='14sp', color=(1, 0, 0, 1)))
         row = BoxLayout(orientation='horizontal', spacing=4, size_hint_y=None, height=48)
         self.spinner = Spinner(text=self.options[0] if self.options else '', values=self.options, font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
         row.add_widget(self.spinner)
@@ -1052,7 +1069,7 @@ class EvidenceEditorPanel(BoxLayout):
         right_scroll = ScrollView(size_hint=(1, 1))
         right_scroll.add_widget(right)
 
-        self.id_label = Label(text='-', font_name=_font(), font_size='14sp', color=(0.8, 0.8, 0.8, 1), size_hint_y=None, height=34)
+        self.id_label = _cap('-', size='14sp', color=(0.8, 0.8, 0.8, 1))
         self.display_input = _StableInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
         self.type_spinner = Spinner(text='evidence', values=['evidence', 'clue', 'alibi', 'motive'], font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
         self.category_spinner = Spinner(text=self._tags[0], values=self._tags, font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
@@ -1070,28 +1087,28 @@ class EvidenceEditorPanel(BoxLayout):
         self.type_spinner.bind(text=self._on_type)
         self.spot_type_spinner.bind(text=self._on_spot_type)
 
-        right.add_widget(Label(text='ITEM ID', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=30))
+        right.add_widget(_cap('ITEM ID', size='14sp', color=(1, 0, 0, 1)))
         right.add_widget(self.id_label)
         right.add_widget(Widget(size_hint_y=None, height=18))
-        right.add_widget(Label(text='DISPLAY NAME', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=30))
+        right.add_widget(_cap('DISPLAY NAME', size='14sp', color=(1, 0, 0, 1)))
         right.add_widget(self.display_input)
-        right.add_widget(Label(text='TYPE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(_cap('TYPE', size='14sp', color=(1, 0, 0, 1)))
         right.add_widget(self.type_spinner)
-        right.add_widget(Label(text='CATEGORY', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(_cap('CATEGORY', size='14sp', color=(1, 0, 0, 1)))
         right.add_widget(self.category_spinner)
-        right.add_widget(Label(text='PROSE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(_cap('PROSE', size='14sp', color=(1, 0, 0, 1)))
         right.add_widget(self.prose_input)
-        right.add_widget(Label(text='ROOM / CAST', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(_cap('ROOM / CAST', size='14sp', color=(1, 0, 0, 1)))
         right.add_widget(self.room_spinner)
-        right.add_widget(Label(text='SPOT TYPE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(_cap('SPOT TYPE', size='14sp', color=(1, 0, 0, 1)))
         right.add_widget(self.spot_type_spinner)
-        right.add_widget(Label(text='SPOT', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(_cap('SPOT', size='14sp', color=(1, 0, 0, 1)))
         right.add_widget(self.spot_spinner)
-        right.add_widget(Label(text='ACQUISITION', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(_cap('ACQUISITION', size='14sp', color=(1, 0, 0, 1)))
         right.add_widget(self.acquisition_spinner)
         right.add_widget(self.implicates_field)
         right.add_widget(self.exonerates_field)
-        right.add_widget(Label(text='MISLEADING', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(_cap('MISLEADING', size='14sp', color=(1, 0, 0, 1)))
         right.add_widget(self.misleading_toggle)
 
         save_btn = Button(text='SAVE EVIDENCE', font_name=_font(), font_size='18sp', background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1), size_hint_y=None, height=68, padding=(16, 12))
@@ -1369,11 +1386,11 @@ class CoercionEditorPanel(BoxLayout):
         self.trigger_spinner = Spinner(text='FIGHT', values=self.TRIGGERS, font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
         self.effect_input = _StableInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
 
-        right.add_widget(Label(text='SUSPECT', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(_cap('SUSPECT', size='14sp', color=(1, 0, 0, 1)))
         right.add_widget(self.suspect_spinner)
-        right.add_widget(Label(text='TRIGGER', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(_cap('TRIGGER', size='14sp', color=(1, 0, 0, 1)))
         right.add_widget(self.trigger_spinner)
-        right.add_widget(Label(text='EFFECT', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(_cap('EFFECT', size='14sp', color=(1, 0, 0, 1)))
         right.add_widget(self.effect_input)
 
         save_btn = Button(text='SAVE RULE', font_name=_font(), font_size='16sp', background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1), size_hint_y=None, height=56)
@@ -1473,20 +1490,20 @@ class DialogueEditorPanel(BoxLayout):
 
         self.node_box = BoxLayout(orientation='vertical', spacing=10, size_hint_y=None)
         self.node_box.bind(minimum_height=self.node_box.setter('height'))
-        self.id_label = Label(text='-', font_name=_font(), font_size='14sp', color=(0.8, 0.8, 0.8, 1), size_hint_y=None, height=24)
+        self.id_label = _cap('-', size='14sp', color=(0.8, 0.8, 0.8, 1))
         self.category_spinner = Spinner(text='introduction', values=self.CATEGORIES, font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
         self.speaker_input = _StableInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
         self.target_input = _StableInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
         self.text_input = _StableInput(font_name=_font(), font_size='16sp', multiline=True, size_hint_y=None, height=180)
-        self.node_box.add_widget(Label(text='NODE ID', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.node_box.add_widget(_cap('NODE ID', size='14sp', color=(1, 0, 0, 1)))
         self.node_box.add_widget(self.id_label)
-        self.node_box.add_widget(Label(text='CATEGORY', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.node_box.add_widget(_cap('CATEGORY', size='14sp', color=(1, 0, 0, 1)))
         self.node_box.add_widget(self.category_spinner)
-        self.node_box.add_widget(Label(text='SPEAKER', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.node_box.add_widget(_cap('SPEAKER', size='14sp', color=(1, 0, 0, 1)))
         self.node_box.add_widget(self.speaker_input)
-        self.node_box.add_widget(Label(text='TARGET', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.node_box.add_widget(_cap('TARGET', size='14sp', color=(1, 0, 0, 1)))
         self.node_box.add_widget(self.target_input)
-        self.node_box.add_widget(Label(text='TEXT', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.node_box.add_widget(_cap('TEXT', size='14sp', color=(1, 0, 0, 1)))
         self.node_box.add_widget(self.text_input)
         save_btn = Button(text='SAVE NODE', font_name=_font(), font_size='16sp', background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1), size_hint_y=None, height=56)
         save_btn.bind(on_press=self._save)
@@ -1503,9 +1520,9 @@ class DialogueEditorPanel(BoxLayout):
         self.bp_target_spinner.bind(text=self._on_bp_target)
         self.bp_text_input = _StableInput(font_name=_font(), font_size='16sp', multiline=True, size_hint_y=None, height=180)
         self.bp_box.add_widget(self.bp_title)
-        self.bp_box.add_widget(Label(text='ABOUT', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.bp_box.add_widget(_cap('ABOUT', size='14sp', color=(1, 0, 0, 1)))
         self.bp_box.add_widget(self.bp_target_spinner)
-        self.bp_box.add_widget(Label(text='TEXT', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.bp_box.add_widget(_cap('TEXT', size='14sp', color=(1, 0, 0, 1)))
         self.bp_box.add_widget(self.bp_text_input)
         save_bp = Button(text='SAVE BOILERPLATE', font_name=_font(), font_size='16sp', background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1), size_hint_y=None, height=56)
         save_bp.bind(on_press=self._save_bp)
@@ -1518,13 +1535,13 @@ class DialogueEditorPanel(BoxLayout):
         self.gossip_target_spinner = Spinner(text='', values=[], font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
         self.gossip_text_input = _StableInput(font_name=_font(), font_size='16sp', multiline=True, size_hint_y=None, height=140)
         self.gossip_clue_input = _StableInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=48)
-        self.gossip_box.add_widget(Label(text='MOTIVE GOSSIP SPEAKER', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.gossip_box.add_widget(_cap('MOTIVE GOSSIP SPEAKER', size='14sp', color=(1, 0, 0, 1)))
         self.gossip_box.add_widget(self.gossip_speaker_label)
-        self.gossip_box.add_widget(Label(text='GOSSIP TARGET', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.gossip_box.add_widget(_cap('GOSSIP TARGET', size='14sp', color=(1, 0, 0, 1)))
         self.gossip_box.add_widget(self.gossip_target_spinner)
-        self.gossip_box.add_widget(Label(text='GOSSIP TEXT', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.gossip_box.add_widget(_cap('GOSSIP TEXT', size='14sp', color=(1, 0, 0, 1)))
         self.gossip_box.add_widget(self.gossip_text_input)
-        self.gossip_box.add_widget(Label(text='CLUE ID', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.gossip_box.add_widget(_cap('CLUE ID', size='14sp', color=(1, 0, 0, 1)))
         self.gossip_box.add_widget(self.gossip_clue_input)
         save_gossip = Button(text='SAVE GOSSIP', font_name=_font(), font_size='16sp', background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1), size_hint_y=None, height=56)
         save_gossip.bind(on_press=self._save_gossip)
@@ -1800,21 +1817,21 @@ class EventsEditorPanel(BoxLayout):
         left.add_widget(scroll)
 
         right = BoxLayout(orientation='vertical', spacing=6, padding=[10, 0, 0, 0])
-        self.id_label = Label(text='-', font_name=_font(), font_size='14sp', color=(0.8, 0.8, 0.8, 1), size_hint_y=None, height=24)
+        self.id_label = _cap('-', size='14sp', color=(0.8, 0.8, 0.8, 1))
         self.type_spinner = Spinner(text='BLACKOUT', values=self.EVENT_TYPES, font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
         self.mode_spinner = Spinner(text='free', values=['free', 'scripted'], font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
         self.trigger_spinner = Spinner(text='ROOM_ENTRY', values=self.TRIGGERS, font_name=_font(), font_size='16sp', size_hint_y=None, height=48)
         self.prose_input = _StableInput(font_name=_font(), font_size='16sp', multiline=True, size_hint_y=None, height=160)
 
-        right.add_widget(Label(text='EVENT ID', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(_cap('EVENT ID', size='14sp', color=(1, 0, 0, 1)))
         right.add_widget(self.id_label)
-        right.add_widget(Label(text='TYPE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(_cap('TYPE', size='14sp', color=(1, 0, 0, 1)))
         right.add_widget(self.type_spinner)
-        right.add_widget(Label(text='TRIGGER MODE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(_cap('TRIGGER MODE', size='14sp', color=(1, 0, 0, 1)))
         right.add_widget(self.mode_spinner)
-        right.add_widget(Label(text='TRIGGER', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(_cap('TRIGGER', size='14sp', color=(1, 0, 0, 1)))
         right.add_widget(self.trigger_spinner)
-        right.add_widget(Label(text='PROSE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        right.add_widget(_cap('PROSE', size='14sp', color=(1, 0, 0, 1)))
         right.add_widget(self.prose_input)
 
         save_btn = Button(text='SAVE EVENT', font_name=_font(), font_size='16sp', background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1), size_hint_y=None, height=56)
@@ -1891,17 +1908,17 @@ class MetaEditorPanel(BoxLayout):
         self.victim_name_input = _StableInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=56)
         self.victim_desc_input = _StableInput(font_name=_font(), font_size='16sp', multiline=True, size_hint_y=None, height=160)
 
-        self.add_widget(Label(text='CASE ID', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.add_widget(_cap('CASE ID', size='14sp', color=(1, 0, 0, 1)))
         self.add_widget(self.case_id_input)
-        self.add_widget(Label(text='TITLE', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.add_widget(_cap('TITLE', size='14sp', color=(1, 0, 0, 1)))
         self.add_widget(self.title_input)
-        self.add_widget(Label(text='AREA / LOCATION SET', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.add_widget(_cap('AREA / LOCATION SET', size='14sp', color=(1, 0, 0, 1)))
         self.add_widget(self.location_set_input)
-        self.add_widget(Label(text='REQUIRED INCRIMINATING', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.add_widget(_cap('REQUIRED INCRIMINATING', size='14sp', color=(1, 0, 0, 1)))
         self.add_widget(self.required_input)
-        self.add_widget(Label(text='VICTIM NAME', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.add_widget(_cap('VICTIM NAME', size='14sp', color=(1, 0, 0, 1)))
         self.add_widget(self.victim_name_input)
-        self.add_widget(Label(text='VICTIM DESCRIPTION', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.add_widget(_cap('VICTIM DESCRIPTION', size='14sp', color=(1, 0, 0, 1)))
         self.add_widget(self.victim_desc_input)
 
         save_btn = Button(text='SAVE META', font_name=_font(), font_size='16sp', background_color=(0.2, 0, 0, 1), color=(1, 1, 1, 1), size_hint_y=None, height=56)
@@ -1954,7 +1971,7 @@ class ImportPanel(BoxLayout):
         actions.add_widget(self.result_label)
         self.layout_blocks = [('actions', actions)]
 
-        self.add_widget(Label(text='PASTE JSON', font_name=_font(), font_size='14sp', color=(1, 0, 0, 1), size_hint_y=None, height=24))
+        self.add_widget(_cap('PASTE JSON', size='14sp', color=(1, 0, 0, 1)))
         self.add_widget(self.json_input)
 
     def _validate(self, instance):
