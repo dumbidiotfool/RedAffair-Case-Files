@@ -1,3 +1,5 @@
+import random
+
 LEGACY = {
     "marcus": {
         "name": "Aiden Adams",
@@ -168,3 +170,48 @@ for _k, _meta in CANONICAL.items():
         LEGACY[_k].update(_meta)
     if _k in EXTENDED:
         EXTENDED[_k].update(_meta)
+
+MILD_CURSES = [
+    "jerk", "creep", "idiot", "clown", "bore", "liar", "bully", "cheat", "snob",
+    "snoop", "mooch", "coward", "dimwit", "fool", "oaf", "lout", "brute",
+    "shrew", "gossip", "hack", "dork", "weasel", "twit", "lummox",
+    "windbag", "busybody", "killjoy", "scrooge", "simpleton", "noodle",
+]
+
+PROFANE_TRAITS = {
+    "short", "intense", "militaristic", "ambitious", "serpentine", "detached",
+    "strong", "unusual", "calculating", "nervous", "frenetic", "unpredictable",
+    "arrogant", "vain", "cold", "ruthless", "reckless", "brash", "brooding",
+    "mysterious", "dangerous", "loud", "temperamental", "stubborn",
+    "manipulative", "rigid", "fast-talking", "deceptive", "sarcastic",
+    "jaded", "sly", "direct", "proud", "brutish", "violent",
+}
+
+
+def _curse_pool(band):
+    if band == "profane":
+        pool = sorted({c for entry in list(LEGACY.values()) + list(EXTENDED.values())
+                       for c in entry.get("curses", [])})
+        if pool:
+            return list(pool)
+    return list(MILD_CURSES)
+
+
+def draw_curses(traits, rng=None, n=5):
+    rng = rng or random
+    clean = [str(t).strip().lower() for t in (traits or []) if str(t).strip()]
+    if clean:
+        harsh = sum(1 for t in clean if t in PROFANE_TRAITS)
+        band = "profane" if harsh * 2 >= len(clean) else "mild"
+    else:
+        band = "mild"
+    main = _curse_pool(band)
+    picks = []
+    if band == "profane":
+        picks.extend(rng.sample(main, min(4, len(main))))
+        soft = [m for m in MILD_CURSES if m not in picks]
+        if soft:
+            picks.append(rng.choice(soft))
+    else:
+        picks.extend(rng.sample(main, min(n, len(main))))
+    return picks[:n]

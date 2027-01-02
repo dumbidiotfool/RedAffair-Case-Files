@@ -3,6 +3,7 @@ from ..case import Case, Suspect, Location, load_case
 from ..case.location_sets import LOCATION_SETS
 from .verifier import verify_unique_bruteforce
 from .pools import get_suspects
+from ..case.cast import draw_curses
 
 # generate_case(0) -> classic case
 def generate_case(seed=0, location_set="orbital_cruiseline", cast_universe="mixed"):
@@ -26,7 +27,7 @@ def generate_case(seed=0, location_set="orbital_cruiseline", cast_universe="mixe
             suspects[k] = Suspect(
                 name=cast_pool[k]["name"],
                 characteristics=cast_pool[k]["characteristics"],
-                curses=cast_pool[k]["curses"],
+                curses=draw_curses(cast_pool[k]["characteristics"], rng),
                 guilty=(k == killer_key)
             )
         

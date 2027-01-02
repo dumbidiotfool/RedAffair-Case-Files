@@ -16,10 +16,10 @@ from kivy.core.window import Window
 from kivy.uix.floatlayout import FloatLayout
 from kivy.uix.widget import Widget
 
-from ...layout import LayoutBlock, register
+from ...layout import LayoutBlock, register, LAYOUT
 from ...case import load_case, Case, Suspect, Victim, Location, InvestigationItem, CoercionRule, SpecialEvent, DialogueNode
 from ...case.location_sets import LOCATION_SETS, rooms_for, tags_for, areas_for, objects_for, SPOT_TYPES, room_display
-from ...case.cast import LEGACY, EXTENDED
+from ...case.cast import LEGACY, EXTENDED, draw_curses
 from ..verifier import verify_gates, validate_import
 
 
@@ -323,8 +323,13 @@ class WorkshopScreen(Screen):
         panel = self._build_panel(key)
         self.content.add_widget(panel)
         block = getattr(self, 'section_block', None)
+        page0 = 'workshop.' + key
+        try:
+            LAYOUT.pop(page0, None)
+        except Exception:
+            pass
         if block is not None:
-            block.set_page('workshop.' + key)
+            block.set_page(page0)
             block.refresh_bases()
         page = 'workshop.' + key
         for bid, widget in getattr(panel, 'layout_blocks', []):
@@ -347,12 +352,7 @@ class WorkshopScreen(Screen):
         if key == 'home':
             return HomePanel(case=self.case)
         if key == 'cast':
-            wrap = FloatLayout(size_hint=(1, 1))
-            panel = CastEditorPanel(case=self.case)
-            panel.size_hint = (1, 1)
-            panel.pos_hint = {'x': 0, 'y': 0.2}
-            wrap.add_widget(panel)
-            return wrap
+            return CastEditorPanel(case=self.case)
         if key == 'relationships':
             return RelationshipsPanel(case=self.case)
         if key == 'location':
@@ -485,7 +485,6 @@ class CastEditorPanel(BoxLayout):
         self.age_input = _StableInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=56)
         self.traits_input = _StableInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=56)
         self.obs_traits_input = _StableInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=56)
-        self.curses_input = _StableInput(font_name=_font(), font_size='16sp', multiline=False, size_hint_y=None, height=56)
         self.bonds_input = _StableInput(font_name=_font(), font_size='16sp', multiline=True, size_hint_y=None, height=110)
         self.motive_input = _StableInput(font_name=_font(), font_size='16sp', multiline=True, size_hint_y=None, height=80)
         self.alibi_input = _StableInput(font_name=_font(), font_size='16sp', multiline=True, size_hint_y=None, height=88)
@@ -521,8 +520,6 @@ class CastEditorPanel(BoxLayout):
         right.add_widget(self.traits_input)
         right.add_widget(_cap('OBSERVABLE TRAITS (COMMA SEPARATED)', size='14sp', color=(1, 0, 0, 1)))
         right.add_widget(self.obs_traits_input)
-        right.add_widget(_cap('CURSES (COMMA SEPARATED)', size='14sp', color=(1, 0, 0, 1)))
-        right.add_widget(self.curses_input)
         right.add_widget(_cap('MOTIVE', size='14sp', color=(1, 0, 0, 1)))
         right.add_widget(self.motive_input)
         right.add_widget(_cap('ALIBI', size='14sp', color=(1, 0, 0, 1)))
@@ -655,7 +652,6 @@ class CastEditorPanel(BoxLayout):
         self.room_spinner.text = ra
         self.traits_input.text = ", ".join(getattr(sus, "characteristics", []))
         self.obs_traits_input.text = ", ".join(getattr(sus, "traits", []))
-        self.curses_input.text = ", ".join(getattr(sus, "curses", []))
         self.motive_input.text = getattr(sus, "motive", "") or ""
         self.alibi_input.text = getattr(sus, "alibi", "") or ""
         self.description_input.text = getattr(sus, "description", "") or ""
@@ -742,10 +738,10 @@ class CastEditorPanel(BoxLayout):
                 traits = list(self._preset_characteristics or pool_entry.get('characteristics', []))
             sus.characteristics = traits
             sus.traits = [t.strip() for t in self.obs_traits_input.text.split(',') if t.strip()]
-            curses = [t.strip() for t in self.curses_input.text.split(',') if t.strip()]
-            if pool_entry and not curses:
-                curses = list(self._preset_curses or pool_entry.get('curses', []))
-            sus.curses = curses
+            if pool_entry:
+                sus.curses = list(self._preset_curses or pool_entry.get('curses', []))
+            else:
+                sus.curses = draw_curses(sus.characteristics)
             sus.motive = self.motive_input.text.strip()
             sus.alibi = self.alibi_input.text.strip()
             sus.description = self.description_input.text.strip()
